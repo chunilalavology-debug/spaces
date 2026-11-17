@@ -34,6 +34,8 @@ model Project {
   summary     String?  @db.Text
   description String?  @db.Text
   coverImage  String?
+  gallery     Json?
+  websiteUrl  String?
   status      String   @default("draft")
   statusLabel String?
   featured    Boolean  @default(false)

@@ -8,8 +8,8 @@ import useReveal from '../hooks/useReveal.js'
 
 const FILTERS = [
   { id: 'all', label: 'All projects' },
-  { id: 'launching', label: 'Launching soon' },
   { id: 'ongoing', label: 'Ongoing' },
+  { id: 'launching', label: 'Launching soon' },
   { id: 'completed', label: 'Completed' }
 ]
 
@@ -37,7 +37,6 @@ export default function Projects() {
         <div className="container">
           <div className="section-topline reveal">
             <div>
-              <p className="eyebrow">Selected opportunities</p>
               <h2 className="section-heading">A considered shortlist.</h2>
             </div>
 
@@ -96,11 +95,10 @@ export default function Projects() {
                   <span className="project-arrow" aria-hidden="true">
                     <ArrowIcon />
                   </span>
+                  {project.summary ? (
+                    <p className="project-card-summary">{project.summary}</p>
+                  ) : null}
                 </div>
-
-                <p className="body-copy project-summary">
-                  {project.summary}
-                </p>
               </Link>
             ))}
           </div>

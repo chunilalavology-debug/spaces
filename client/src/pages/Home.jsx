@@ -15,35 +15,14 @@ import { PROJECTS } from './projectData.js'
 
 const FILTERS = [
   { id: 'all', label: 'All projects' },
-  { id: 'launching', label: 'Launching soon' },
   { id: 'ongoing', label: 'Ongoing' },
+  { id: 'launching', label: 'Launching soon' },
   { id: 'completed', label: 'Completed' }
 ]
-
-const SECTIONS = [
-  'home',
-  'about',
-  'projects',
-  'blogs',
-  'opportunities',
-  'approach',
-  'contact'
-]
-
-const SECTION_LABELS = {
-  home: 'Home',
-  about: 'About',
-  projects: 'Projects',
-  blogs: 'Blogs',
-  opportunities: 'Opportunities',
-  approach: 'Approach',
-  contact: 'Contact'
-}
 
 export default function Home() {
   const { scrollToSection, hash } = useRouter()
   const [filter, setFilter] = useState('all')
-  const [activeSection, setActiveSection] = useState('home')
   const [slideIndex, setSlideIndex] = useState(0)
   const [blogs, setBlogs] = useState([])
   const [cmsProjects, setCmsProjects] = useState(null)
@@ -201,9 +180,7 @@ export default function Home() {
           end: 'bottom 48%',
           onToggle: (self) => {
             if (self.isActive) {
-              const id = section.dataset.section
-              setActiveSection(id)
-              syncHomeSection(id)
+              syncHomeSection(section.dataset.section)
             }
           }
         })
@@ -280,24 +257,6 @@ export default function Home() {
 
   return (
     <>
-      <nav className="scroll-tracker" aria-label="Page sections">
-        {SECTIONS.map((id, index) => (
-          <span key={id} style={{ display: 'contents' }}>
-            {index > 0 ? <span className="tracker-line" /> : null}
-
-            <button
-              type="button"
-              className={`tracker-dot ${
-                activeSection === id ? 'is-active' : ''
-              }`}
-              aria-label={SECTION_LABELS[id] || id}
-              aria-current={activeSection === id ? 'true' : undefined}
-              onClick={() => scrollToSection(id)}
-            />
-          </span>
-        ))}
-      </nav>
-
       <main className="home-page">
         <section className="hero" id="home" data-section="home">
           <p className="eyebrow hero-kicker hero-intro">
@@ -345,10 +304,6 @@ export default function Home() {
               story — see the full page for founding notes, team bios and milestones
               when they are ready.
             </p>
-            <p className="body-copy" style={{ marginTop: 18 }}>
-              A small, focused team; a preference for considered sites over volume;
-              and a process that stays human from first call to follow-through.
-            </p>
           </div>
 
           <div className="split-section about-values-wrap">
@@ -387,7 +342,6 @@ export default function Home() {
           <div className="container">
             <div className="section-topline reveal">
               <div>
-                <p className="eyebrow">Selected opportunities</p>
                 <h2 className="section-heading">
                   Where things stand, right now.
                 </h2>
@@ -481,6 +435,9 @@ export default function Home() {
                           <span className="project-arrow" aria-hidden="true">
                             <ArrowIcon />
                           </span>
+                          {project.summary ? (
+                            <p className="project-card-summary">{project.summary}</p>
+                          ) : null}
                         </div>
                       </Link>
                     ))}

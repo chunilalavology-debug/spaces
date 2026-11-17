@@ -717,6 +717,23 @@ app.get('/api/admin/projects', requireAdmin, async (_req, res, next) => {
   }
 })
 
+function normalizeGallery(value, fallback) {
+  const source = value !== undefined ? value : fallback
+  if (!source) return []
+  const list = Array.isArray(source)
+    ? source
+    : String(source)
+        .split('\n')
+        .map((item) => item.trim())
+  return list.map((item) => String(item || '').trim()).filter(Boolean)
+}
+
+function normalizeWebsite(value, fallback) {
+  const source = value !== undefined ? value : fallback
+  const website = String(source || '').trim()
+  return website || null
+}
+
 function normalizeProject(body, existing = {}) {
   const title = String(body.title || existing.title || '').trim()
   const slug = createSlug(body.slug || title || existing.slug)
@@ -738,6 +755,8 @@ function normalizeProject(body, existing = {}) {
     summary: body.summary ?? existing.summary ?? null,
     description: body.description ?? existing.description ?? null,
     coverImage: body.coverImage ?? existing.coverImage ?? null,
+    gallery: normalizeGallery(body.gallery, existing.gallery),
+    websiteUrl: normalizeWebsite(body.websiteUrl, existing.websiteUrl),
     status,
     statusLabel:
       body.statusLabel ??

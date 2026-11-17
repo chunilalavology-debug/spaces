@@ -1,10 +1,22 @@
 
 import { useEffect, useState } from 'react'
-import { Link, useRouter } from '../lib/router.jsx'
+import { useRouter } from '../lib/router.jsx'
 import { PROJECTS } from './projectData.js'
 
+function projectImages(project) {
+  const gallery = Array.isArray(project.gallery) ? project.gallery : []
+  const cover = project.image || project.coverImage
+  return [...new Set([cover, ...gallery].filter(Boolean))]
+}
+
+function websiteHref(value) {
+  const website = String(value || '').trim()
+  if (!website) return ''
+  return /^https?:\/\//i.test(website) ? website : `https://${website}`
+}
+
 export default function ProjectDetail() {
-  const { path } = useRouter()
+  const { path, navigate } = useRouter()
   const slug = path.split('/')[2]
 
   const [cmsProjects, setCmsProjects] = useState(null)
@@ -73,55 +85,69 @@ export default function ProjectDetail() {
       <main className="blog-not-found">
         <p className="eyebrow">404 — PROJECT NOT FOUND</p>
         <h1>This project isn’t here.</h1>
-        <Link to="/projects">Return to all projects ↗</Link>
+        <button className="page-back" type="button" onClick={() => navigate('/#projects')}>
+          Return to projects
+        </button>
       </main>
     )
   }
 
-  const summary = project.summary || project.description || ''
+  const summary = project.summary || ''
+  const description = project.description || ''
+  const images = projectImages(project)
+  const website = websiteHref(project.websiteUrl)
+
+  function goBack() {
+    if (window.history.length > 1) {
+      window.history.back()
+      return
+    }
+    navigate('/#projects')
+  }
 
   return (
-    <main className="single-blog single-project">
-      <div className="single-blog-inner">
-        <Link className="blog-back" to="/projects">
-          ← Back to all projects
-        </Link>
+    <main className="project-detail">
+      <div className="project-detail-inner">
+        <button className="page-back" type="button" onClick={goBack}>
+          ← Back
+        </button>
 
-        <header>
-          <p className="eyebrow">
-            {project.label || 'Project'}
-            {project.location ? ` · ${project.location}` : ''}
-          </p>
-
+        <header className="project-detail-header">
           <h1>{project.title}</h1>
-
-          <p className="single-blog-excerpt">{summary}</p>
+          {project.location ? (
+            <p className="project-detail-location">{project.location}</p>
+          ) : null}
         </header>
 
-        {project.image && (
-          <img
-            className={`project-detail-image${
-              project.status === 'completed'
-                ? ' project-detail-image--render'
-                : ''
+        {images.length > 0 && (
+          <div
+            className={`project-gallery${
+              project.status === 'completed' ? ' project-gallery--render' : ''
             }`}
-            src={project.image}
-            alt={project.alt || project.title}
-          />
+            aria-label="Project images"
+          >
+            {images.map((src) => (
+              <img key={src} src={src} alt={project.alt || project.title} />
+            ))}
+          </div>
         )}
 
-        <article className="single-blog-content">
-          <p>{summary}</p>
-
-          <p>
-            For more information about this project, its availability
-            and details, please get in touch with the 46Spaces team.
+        {summary ? <p className="project-detail-summary">{summary}</p> : null}
+        {description && description !== summary ? (
+          <p className="project-detail-description">{description}</p>
+        ) : null}
+        {website ? (
+          <p className="project-detail-website">
+            <a href={website} target="_blank" rel="noreferrer">
+              {String(project.websiteUrl).replace(/^https?:\/\//i, '')}
+            </a>
           </p>
-        </article>
+        ) : null}
 
-        <div className="single-blog-end">
-          <span>46SPACES</span>
-          <Link to="/contact">Enquire about this project →</Link>
+        <div className="project-detail-end">
+          <button className="page-back" type="button" onClick={() => navigate('/contact')}>
+            Contact about this project
+          </button>
         </div>
       </div>
     </main>

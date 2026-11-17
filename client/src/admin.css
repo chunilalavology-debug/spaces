@@ -1261,6 +1261,26 @@
   color: #7a5a36;
 }
 
+.admin-gallery-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 8px 0 16px;
+}
+.admin-gallery-list div {
+  width: 120px;
+}
+.admin-gallery-list img {
+  width: 120px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f4f3ef;
+}
+.admin-gallery-list button {
+  margin-top: 6px;
+}
+
 @media (max-width: 900px) {
   .admin-templates-grid {
     grid-template-columns: 1fr;

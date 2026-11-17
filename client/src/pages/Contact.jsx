@@ -4,11 +4,24 @@ import { useRouter } from '../lib/router.jsx'
 import useReveal from '../hooks/useReveal.js'
 
 export default function Contact() {
-  const { path } = useRouter()
+  const { path, navigate } = useRouter()
   useReveal(path)
+
+  function goBack() {
+    if (window.history.length > 1) {
+      window.history.back()
+      return
+    }
+    navigate('/')
+  }
 
   return (
     <main>
+      <div className="page-back-bar">
+        <button className="page-back" type="button" onClick={goBack}>
+          ← Back
+        </button>
+      </div>
       <PageHero
         eyebrow="Contact — 05"
         title="Every good thing starts somewhere."
