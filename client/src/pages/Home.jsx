@@ -456,7 +456,13 @@ export default function Home() {
                         to={`/projects/${project.slug}`}
                         key={project.slug}
                       >
-                        <div className="media project-image">
+                        <div
+                          className={`media project-image${
+                            project.status === 'completed'
+                              ? ' project-image--render'
+                              : ''
+                          }`}
+                        >
                           <img
                             src={project.image}
                             alt={project.alt || project.title}

@@ -10,8 +10,10 @@ import Contact from './pages/Contact.jsx'
 import Home from './pages/Home.jsx'
 import NotFound from './pages/NotFound.jsx'
 import Opportunities from './pages/Opportunities.jsx'
+import Privacy from './pages/Privacy.jsx'
 import Projects from './pages/Projects.jsx'
 import ProjectDetail from './pages/ProjectDetail.jsx'
+import Terms from './pages/Terms.jsx'
 
 const ROUTES = {
   '/': Home,
@@ -19,7 +21,9 @@ const ROUTES = {
   '/projects': Projects,
   '/opportunities': Opportunities,
   '/approach': Approach,
-  '/contact': Contact
+  '/contact': Contact,
+  '/privacy': Privacy,
+  '/terms': Terms
 }
 
 function AppRoutes() {

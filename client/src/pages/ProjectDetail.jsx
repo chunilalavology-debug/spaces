@@ -100,7 +100,11 @@ export default function ProjectDetail() {
 
         {project.image && (
           <img
-            className="single-blog-cover"
+            className={`project-detail-image${
+              project.status === 'completed'
+                ? ' project-detail-image--render'
+                : ''
+            }`}
             src={project.image}
             alt={project.alt || project.title}
           />

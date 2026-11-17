@@ -10,6 +10,57 @@ const FALLBACK_NAV = [
   { id: 'contact', url: '/#contact', label: 'Contact' }
 ]
 
+const FOOTER_DEFAULTS = {
+  address:
+    '#613, 2nd Floor, 15th Main, 15th Cross Road, 4th Sector,\nHSR Layout, Bangalore, Karnataka, India - 560125',
+  phone: '+91 76 76 40 78 15',
+  email: 'contact@46spaces.com',
+  instagram: '46space'
+}
+
+function InstagramIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="5" />
+      <circle cx="12" cy="12" r="4" />
+      <circle cx="17.3" cy="6.7" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
+
+function telHref(phone) {
+  return `tel:${String(phone).replace(/[^\d+]/g, '')}`
+}
+
+function instagramLink(value) {
+  const raw = String(value || '').trim() || FOOTER_DEFAULTS.instagram
+  let handle = raw.replace(/^@/, '')
+
+  if (/^https?:/i.test(raw) || /instagram\.com/i.test(raw)) {
+    try {
+      const url = new URL(raw.startsWith('http') ? raw : `https://${raw}`)
+      const slug = url.pathname.split('/').filter(Boolean).pop()
+      if (slug) handle = slug
+      return { handle, href: url.toString() }
+    } catch {
+      handle = FOOTER_DEFAULTS.instagram
+    }
+  }
+
+  return { handle, href: `https://instagram.com/${handle}` }
+}
+
+function FooterLines({ value }) {
+  return String(value)
+    .split('\n')
+    .map((line, index) => (
+      <span key={`${index}-${line}`}>
+        {index > 0 ? <br /> : null}
+        {line}
+      </span>
+    ))
+}
+
 function withoutJournal(items) {
   if (!Array.isArray(items)) return []
   return items
@@ -88,7 +139,6 @@ export default function Layout({
   const [menuOpen, setMenuOpen] = useState(false)
   const [progress, setProgress] = useState(0)
   const [navItems, setNavItems] = useState(FALLBACK_NAV)
-  const [footerItems, setFooterItems] = useState([])
   const [siteSettings, setSiteSettings] = useState({
     logoUrl: '/assets/logo.png',
     siteName: '46Spaces'
@@ -100,7 +150,6 @@ export default function Layout({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.header?.length) setNavItems(withoutJournal(data.header))
-        if (data?.footer?.length) setFooterItems(withoutJournal(data.footer))
       })
       .catch(() => {})
 
@@ -207,6 +256,11 @@ export default function Layout({
   }, [path])
 
   const closeMenu = () => setMenuOpen(false)
+  const office = siteSettings.address || FOOTER_DEFAULTS.address
+  const phone = siteSettings.contactPhone || FOOTER_DEFAULTS.phone
+  const email = siteSettings.contactEmail || FOOTER_DEFAULTS.email
+  const instagram = instagramLink(siteSettings.instagram)
+  const siteName = siteSettings.siteName || '46Spaces'
 
   return (
     <>
@@ -271,32 +325,59 @@ export default function Layout({
       {children}
 
       <footer className="site-footer">
-        <div className="footer-top">
-          <div>
-            <Link className="brand footer-logo" to="/">
-              <img
-                className="brand-logo"
-                src={siteSettings.logoUrl || '/assets/logo.png'}
-                alt={siteSettings.siteName || '46Spaces'}
-              />
+        <div className="footer-main">
+          <div className="footer-brand">
+            <Link className="footer-wordmark" to="/" aria-label={`${siteName} home`}>
+              46SPΛCES
             </Link>
-
-            <p className="eyebrow footer-tagline">
-              Land. Ideas. Possibility.
-            </p>
+            <p className="footer-tagline">Spaces, Redefined.</p>
           </div>
 
-          <nav className="footer-nav" aria-label="Footer navigation">
-            <MenuItems
-              items={footerItems.length ? footerItems : navItems}
-              isActive={isActive}
-            />
-          </nav>
+          <div className="footer-divider" aria-hidden="true" />
+
+          <div className="footer-details">
+            <div className="footer-row">
+              <span className="footer-label">Office</span>
+              <p className="footer-value">
+                <FooterLines value={office} />
+              </p>
+            </div>
+            <div className="footer-row">
+              <span className="footer-label">Call</span>
+              <p className="footer-value">
+                <a href={telHref(phone)}>{phone}</a>
+              </p>
+            </div>
+            <div className="footer-row">
+              <span className="footer-label">Write</span>
+              <p className="footer-value">
+                <a href={`mailto:${email}`}>{email}</a>
+              </p>
+            </div>
+            <div className="footer-row">
+              <span className="footer-label">Follow</span>
+              <p className="footer-value">
+                <a
+                  className="footer-follow"
+                  href={instagram.href}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <InstagramIcon />
+                  <span>{instagram.handle}</span>
+                </a>
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="footer-bottom">
-          <span>© {year} 46Spaces. All rights reserved.</span>
-          <span>Thoughtfully grounded. Forward looking.</span>
+          <p>
+            © {year} {siteName}. All rights reserved.{' '}
+            <Link to="/privacy">Privacy</Link>
+            {' · '}
+            <Link to="/terms">Terms</Link>
+          </p>
         </div>
       </footer>
     </>

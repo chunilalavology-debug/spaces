@@ -23,8 +23,8 @@ export const PROJECTS = [
     {
       slug: 'grounded-living',
       status: 'completed',
-      image: '/assets/project-3.jpg',
-      alt: 'Modern residence with clean lines and a landscaped setting',
+      image: '/assets/grounded-living.png',
+      alt: 'Architectural render of a modern residence, isolated with no background',
       title: 'Grounded Living',
       location: 'Project location · Completed',
       label: 'Completed',
@@ -53,8 +53,8 @@ export const PROJECTS = [
     {
       slug: 'studio-fields',
       status: 'completed',
-      image: '/assets/project-2.jpg',
-      alt: 'Quiet interior with daylight and natural finishes',
+      image: '/assets/studio-fields.png',
+      alt: 'Architectural interior render, isolated with no background',
       title: 'Studio Fields',
       location: 'Project location · Completed',
       label: 'Completed',
