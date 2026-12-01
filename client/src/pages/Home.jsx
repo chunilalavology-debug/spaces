@@ -24,17 +24,11 @@ export default function Home() {
   const { scrollToSection, hash } = useRouter()
   const [filter, setFilter] = useState('all')
   const [slideIndex, setSlideIndex] = useState(0)
-  const [blogs, setBlogs] = useState([])
   const [cmsProjects, setCmsProjects] = useState(null)
   const [projectsLoading, setProjectsLoading] = useState(true)
   const sliderRef = useRef(null)
 
-  const [siteSettings, setSiteSettings] = useState({
-    blogSectionTitle: 'Notes & perspectives',
-    blogSectionDescription: 'Ideas, insights and stories from 46Spaces.',
-    postsPerPage: 6,
-    showBlogSection: true
-  })
+  const [siteSettings, setSiteSettings] = useState({})
 
   useEffect(() => {
     fetch('/api/projects')
@@ -55,12 +49,6 @@ export default function Home() {
       })
       .catch(() => setCmsProjects([]))
       .finally(() => setProjectsLoading(false))
-    fetch('/api/blogs')
-      .then((response) => response.ok ? response.json() : [])
-      .then((data) => {
-        setBlogs(Array.isArray(data) ? data : [])
-      })
-      .catch(() => {})
 
     fetch('/api/settings')
       .then((response) => response.ok ? response.json() : null)

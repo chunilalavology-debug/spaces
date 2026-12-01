@@ -18,19 +18,6 @@ import FormBuilder from '../components/admin/FormBuilder'
 import MenuEditor from '../components/admin/MenuEditor'
 import '../admin.css'
 
-const emptyBlog = {
-  title: '',
-  slug: '',
-  excerpt: '',
-  category: 'Insights',
-  author: '46Spaces',
-  coverImage: '',
-  content: '',
-  status: 'draft',
-  seoTitle: '',
-  seoDescription: ''
-}
-
 const defaults = {
   siteName: '46Spaces',
   tagline: 'Land. Ideas. Possibility.',
@@ -44,7 +31,7 @@ const defaults = {
   blogSectionTitle: 'Notes & perspectives',
   blogSectionDescription: 'Ideas, insights and stories from 46Spaces.',
   postsPerPage: 6,
-  showBlogSection: true,
+  showBlogSection: false,
   seoTitle: '46Spaces — Land. Ideas. Possibility.',
   seoDescription: '',
   seoKeywords: '',
@@ -266,7 +253,6 @@ export default function Admin() {
   const [section, setSection] = useState('overview')
   const [loadWarnings, setLoadWarnings] = useState([])
 
-  const [blogs, setBlogs] = useState([])
   const [enquiries, setEnquiries] = useState([])
   const [openEnquiryId, setOpenEnquiryId] = useState('')
   const [enquiryQuery, setEnquiryQuery] = useState('')
@@ -274,10 +260,8 @@ export default function Admin() {
   const enquiryPollRef = useRef(false)
   const [settings, setSettings] = useState(defaults)
 
-  const [editor, setEditor] = useState(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState('')
-  const [search, setSearch] = useState('')
 
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
@@ -313,7 +297,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
   // Load dashboard data safely
   async function loadData() {
     const labels = [
-      'blogs',
       'settings',
       'enquiries',
       'projects',
@@ -326,7 +309,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
     ]
 
     const results = await Promise.allSettled([
-      api('/admin/blogs'),
       api('/admin/settings'),
       api('/admin/enquiries'),
       api('/admin/projects'),
@@ -346,22 +328,15 @@ const [selectedFormId, setSelectedFormId] = useState('')
       return fallback
     }
 
-    const blogData = pick(0, [])
-    const settingsData = pick(1, {})
-    const enquiryData = pick(2, [])
-    const projectData = pick(3, [])
-    const menuData = pick(4, { header: [], footer: [] })
-    const formData = pick(5, [])
-    const profileData = pick(6, {})
-    const mediaData = pick(7, [])
-    const smtpData = pick(8, defaultSmtp)
-    const templatesData = pick(9, [])
-
-    const safeBlogs = Array.isArray(blogData)
-      ? blogData
-      : Array.isArray(blogData?.blogs)
-        ? blogData.blogs
-        : []
+    const settingsData = pick(0, {})
+    const enquiryData = pick(1, [])
+    const projectData = pick(2, [])
+    const menuData = pick(3, { header: [], footer: [] })
+    const formData = pick(4, [])
+    const profileData = pick(5, {})
+    const mediaData = pick(6, [])
+    const smtpData = pick(7, defaultSmtp)
+    const templatesData = pick(8, [])
 
     const safeEnquiries = Array.isArray(enquiryData)
       ? enquiryData
@@ -376,7 +351,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
         ? settingsData
         : {}
 
-    setBlogs(safeBlogs)
     setEnquiries(safeEnquiries)
     knownEnquiryIdsRef.current = new Set(
       safeEnquiries.map((item) => item.id).filter(Boolean)
@@ -581,74 +555,8 @@ const [selectedFormId, setSelectedFormId] = useState('')
       setEnquiries([])
       setPassword('')
       setSection('overview')
-      setEditor(null)
       setProjectEditor(null)
       setNotice('')
-    } catch (e) {
-      setError(e.message)
-    }
-  }
-
-  // Save blog
-  async function saveBlog(event) {
-    event.preventDefault()
-    setSaving(true)
-    setError('')
-
-    try {
-      const saved = await api(
-        editor.id
-          ? `/admin/blogs/${editor.id}`
-          : '/admin/blogs',
-        {
-          method: editor.id ? 'PUT' : 'POST',
-          body: JSON.stringify(editor)
-        }
-      )
-
-      setBlogs(current => {
-        const list = Array.isArray(current) ? current : []
-
-        if (editor.id) {
-          return list.map(item =>
-            item.id === editor.id ? saved : item
-          )
-        }
-
-        return [saved, ...list]
-      })
-
-      setEditor(null)
-      setNotice('Blog saved successfully.')
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  // Delete blog
-  async function deleteBlog(blog) {
-    if (
-      !window.confirm(
-        `Delete "${blog.title}"? This cannot be undone.`
-      )
-    ) {
-      return
-    }
-
-    try {
-      await api(`/admin/blogs/${blog.id}`, {
-        method: 'DELETE'
-      })
-
-      setBlogs(current =>
-        Array.isArray(current)
-          ? current.filter(item => item.id !== blog.id)
-          : []
-      )
-
-      setNotice('Blog deleted.')
     } catch (e) {
       setError(e.message)
     }
@@ -980,9 +888,6 @@ async function saveForms(event) {
     reader.readAsDataURL(file)
   }
 
-  // Safe blog list
-  const safeBlogList = Array.isArray(blogs) ? blogs : []
-
   const safeEnquiryList = Array.isArray(enquiries)
     ? enquiries
     : []
@@ -1005,19 +910,11 @@ async function saveForms(event) {
     filteredEnquiries.find((item) => item.id === openEnquiryId) ||
     safeEnquiryList.find((item) => item.id === openEnquiryId)
 
-  const published = safeBlogList.filter(
-    item => item.status === 'published'
-  ).length
-
-  const filteredBlogs = useMemo(
-    () =>
-      (Array.isArray(blogs) ? blogs : []).filter(blog =>
-        `${blog.title || ''} ${blog.category || ''} ${blog.status || ''}`
-          .toLowerCase()
-          .includes(search.toLowerCase())
-      ),
-    [blogs, search]
+  const projectList = Array.isArray(projects) ? projects : []
+  const liveProjects = projectList.filter(
+    (item) => item.status && item.status !== 'draft'
   )
+  const draftProjects = projectList.filter((item) => item.status === 'draft')
 
   const selectedTemplate = useMemo(
     () => emailTemplates.find((t) => t.id === selectedTemplateId) || null,
@@ -1271,7 +1168,6 @@ async function saveForms(event) {
         <nav>
           {[
             ['overview', '▦', 'Overview'],
-            ['blogs', '▤', 'Blogs'],
             ['projects', '▦', 'Projects'],
             ['menus', '☷', 'Navigation menus'],
             ['forms', '▧', 'Form builder'],
@@ -1287,14 +1183,13 @@ async function saveForms(event) {
               className={section === id ? 'active' : ''}
               onClick={() => {
                 setSection(id)
-                setEditor(null)
                 setError('')
               }}
             >
               <span>{icon}</span>
               {label}
-              {id === 'blogs' && (
-                <small>{safeBlogList.length}</small>
+              {id === 'projects' && (
+                <small>{projectList.length}</small>
               )}
               {id === 'enquiries' && unreadEnquiryCount > 0 && (
                 <small>{unreadEnquiryCount}</small>
@@ -1329,13 +1224,12 @@ async function saveForms(event) {
             </span>
 
             <span className="admin-top-title">
-              {editor
-                ? editor.id
-                  ? 'Edit blog'
-                  : 'New blog'
+              {projectEditor
+                ? projectEditor.id
+                  ? 'Edit project'
+                  : 'New project'
                 : {
                     overview: 'Overview',
-                    blogs: 'Blog management',
                     settings: 'Website settings',
                     projects: 'Project management',
                     menus: 'Navigation menus',
@@ -1386,7 +1280,7 @@ async function saveForms(event) {
           )}
 
           {/* OVERVIEW */}
-          {section === 'overview' && !editor && (
+          {section === 'overview' && (
             <>
               <div className="admin-page-intro">
                 <div>
@@ -1410,27 +1304,27 @@ async function saveForms(event) {
                 <button
                   className="admin-primary compact"
                   onClick={() => {
-                    setSection('blogs')
-                    setEditor({ ...emptyBlog })
+                    setSection('projects')
+                    setProjectEditor({ title:'', slug:'', category:'Residential', location:'', summary:'', description:'', coverImage:'', gallery:[], websiteUrl:'', status:'launching', featured:false })
                   }}
                 >
-                  ＋ Create a blog
+                  ＋ Add project
                 </button>
               </div>
 
               <div className="admin-stats">
                 <article>
-                  <span>Total articles</span>
+                  <span>Total projects</span>
                   <strong>
-                    {safeBlogList.length.toString().padStart(2, '0')}
+                    {projectList.length.toString().padStart(2, '0')}
                   </strong>
-                  <small>All blog posts</small>
+                  <small>All portfolio items</small>
                 </article>
 
                 <article>
-                  <span>Published</span>
+                  <span>Live</span>
                   <strong>
-                    {published.toString().padStart(2, '0')}
+                    {liveProjects.length.toString().padStart(2, '0')}
                   </strong>
                   <small>Visible on website</small>
                 </article>
@@ -1438,9 +1332,7 @@ async function saveForms(event) {
                 <article>
                   <span>Drafts</span>
                   <strong>
-                    {(safeBlogList.length - published)
-                      .toString()
-                      .padStart(2, '0')}
+                    {draftProjects.length.toString().padStart(2, '0')}
                   </strong>
                   <small>Not yet published</small>
                 </article>
@@ -1461,38 +1353,56 @@ async function saveForms(event) {
               <section className="admin-panel">
                 <div className="admin-panel-heading">
                   <div>
-                    <p className="admin-eyebrow">CONTENT</p>
-                    <h2>Recent articles</h2>
+                    <p className="admin-eyebrow">PORTFOLIO</p>
+                    <h2>Recent projects</h2>
                   </div>
 
                   <button
                     className="admin-text-button"
-                    onClick={() => setSection('blogs')}
+                    onClick={() => setSection('projects')}
                   >
-                    View all articles →
+                    View all projects →
                   </button>
                 </div>
 
-                <BlogTable
-                  blogs={safeBlogList.slice(0, 5)}
-                  onEdit={blog => {
-                    setSection('blogs')
-                    setEditor({ ...blog })
-                  }}
-                  onDelete={deleteBlog}
-                />
+                <div className="admin-table-wrap">
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>PROJECT</th>
+                        <th>CATEGORY</th>
+                        <th>STATUS</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {projectList.slice(0, 5).map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            <strong>{item.title}</strong>
+                            <small>{item.location}</small>
+                          </td>
+                          <td>{item.category}</td>
+                          <td>{item.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!projectList.length && (
+                    <p className="admin-empty">No projects added yet. Add your first project.</p>
+                  )}
+                </div>
               </section>
 
               <div className="admin-quick-grid">
                 <button
                   onClick={() => {
-                    setSection('blogs')
-                    setEditor({ ...emptyBlog })
+                    setSection('projects')
+                    setProjectEditor({ title:'', slug:'', category:'Residential', location:'', summary:'', description:'', coverImage:'', gallery:[], websiteUrl:'', status:'launching', featured:false })
                   }}
                 >
                   <span>＋</span>
-                  <strong>Write a new article</strong>
-                  <small>Add a story to your website</small>
+                  <strong>Add a new project</strong>
+                  <small>Update the projects shown on the website</small>
                 </button>
 
                 <button onClick={() => setSection('settings')}>
@@ -1502,287 +1412,6 @@ async function saveForms(event) {
                 </button>
               </div>
             </>
-          )}
-
-          {/* BLOG LIST */}
-          {section === 'blogs' && !editor && (
-            <>
-              <div className="admin-page-intro">
-                <div>
-                  <p className="admin-eyebrow">PUBLISHING</p>
-                  <h1>All articles</h1>
-                  <p className="admin-muted">
-                    Create and manage the stories shown on your homepage.
-                  </p>
-                </div>
-
-                <button
-                  className="admin-primary compact"
-                  onClick={() => {
-                    setError('')
-                    setEditor({ ...emptyBlog })
-                  }}
-                >
-                  ＋ New article
-                </button>
-              </div>
-
-              <div className="admin-toolbar">
-                <input
-                  placeholder="Search articles…"
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                />
-
-                <span>{filteredBlogs.length} articles</span>
-              </div>
-
-              <section className="admin-panel">
-                <BlogTable
-                  blogs={filteredBlogs}
-                  onEdit={blog => setEditor({ ...blog })}
-                  onDelete={deleteBlog}
-                />
-              </section>
-            </>
-          )}
-
-          {/* BLOG EDITOR */}
-          {section === 'blogs' && editor && (
-            <form
-              className="admin-editor"
-              onSubmit={saveBlog}
-            >
-              <div className="admin-editor-actions">
-                <button
-                  type="button"
-                  className="admin-secondary"
-                  onClick={() => setEditor(null)}
-                >
-                  ← Back to articles
-                </button>
-
-                <div>
-                  <button
-                    type="button"
-                    className="admin-secondary"
-                    onClick={() =>
-                      setEditor(v => ({ ...v, status: 'draft' }))
-                    }
-                  >
-                    Save as draft
-                  </button>
-
-                  <button
-                    className="admin-primary compact"
-                    disabled={saving}
-                  >
-                    {saving
-                      ? 'Saving…'
-                      : editor.status === 'published'
-                        ? 'Update & publish'
-                        : 'Save article'}
-                  </button>
-                </div>
-              </div>
-
-              <div className="admin-editor-grid">
-                <div className="admin-panel admin-editor-main">
-
-                  <label>
-                    Article title
-                    <input
-                      value={editor.title}
-                      onChange={e =>
-                        setEditor(v => ({
-                          ...v,
-                          title: e.target.value,
-                          slug: v.slugTouched
-                            ? v.slug
-                            : e.target.value
-                                .toLowerCase()
-                                .trim()
-                                .replace(/[^a-z0-9]+/g, '-')
-                                .replace(/^-|-$/g, '')
-                        }))
-                      }
-                      placeholder="Give your article a title"
-                      required
-                    />
-                  </label>
-
-                  <label>
-                    URL slug
-                    <input
-                      value={editor.slug}
-                      onChange={e =>
-                        setEditor(v => ({
-                          ...v,
-                          slug: e.target.value,
-                          slugTouched: true
-                        }))
-                      }
-                      placeholder="article-url-slug"
-                      required
-                    />
-                    <small>
-                      Public URL: /blog/{editor.slug || 'your-article'}
-                    </small>
-                  </label>
-
-                  <label>
-                    Excerpt
-                    <textarea
-                      rows="3"
-                      value={editor.excerpt}
-                      onChange={e =>
-                        setEditor(v => ({
-                          ...v,
-                          excerpt: e.target.value
-                        }))
-                      }
-                      placeholder="A short introduction for the blog card…"
-                    />
-                  </label>
-
-                  <label>
-                    Article content
-                    <textarea
-                      className="admin-content-input"
-                      rows="18"
-                      value={editor.content}
-                      onChange={e =>
-                        setEditor(v => ({
-                          ...v,
-                          content: e.target.value
-                        }))
-                      }
-                      placeholder="Write your article here…"
-                      required
-                    />
-                  </label>
-
-                  <p className="admin-field-hint">
-                    Plain text is supported. Separate paragraphs with a blank line.
-                  </p>
-                </div>
-
-                <div className="admin-editor-side">
-
-                  <div className="admin-panel">
-                    <h3>Publish</h3>
-
-                    <label className="admin-select-label">
-                      Visibility
-                      <select
-                        value={editor.status}
-                        onChange={e =>
-                          setEditor(v => ({
-                            ...v,
-                            status: e.target.value
-                          }))
-                        }
-                      >
-                        <option value="draft">Draft</option>
-                        <option value="published">Published</option>
-                      </select>
-                    </label>
-
-                    <div className="admin-publish-note">
-                      {editor.status === 'published'
-                        ? 'This article will be visible in the homepage blog section.'
-                        : 'Draft articles are only visible in the admin panel.'}
-                    </div>
-                  </div>
-
-                  <div className="admin-panel">
-                    <h3>Article details</h3>
-
-                    <label>
-                      Category
-                      <input
-                        value={editor.category}
-                        onChange={e =>
-                          setEditor(v => ({
-                            ...v,
-                            category: e.target.value
-                          }))
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      Author
-                      <input
-                        value={editor.author}
-                        onChange={e =>
-                          setEditor(v => ({
-                            ...v,
-                            author: e.target.value
-                          }))
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      Cover image URL
-                      <input
-                        value={editor.coverImage}
-                        onChange={e =>
-                          setEditor(v => ({
-                            ...v,
-                            coverImage: e.target.value
-                          }))
-                        }
-                        placeholder="https://…"
-                      />
-                    </label>
-
-                    {editor.coverImage && (
-                      <img
-                        className="admin-cover-preview"
-                        src={editor.coverImage}
-                        alt="Cover preview"
-                        onError={e => {
-                          e.currentTarget.style.display = 'none'
-                        }}
-                      />
-                    )}
-                  </div>
-
-                  <div className="admin-panel">
-                    <h3>Search engine preview</h3>
-
-                    <label>
-                      SEO title
-                      <input
-                        value={editor.seoTitle}
-                        onChange={e =>
-                          setEditor(v => ({
-                            ...v,
-                            seoTitle: e.target.value
-                          }))
-                        }
-                      />
-                    </label>
-
-                    <label>
-                      SEO description
-                      <textarea
-                        rows="3"
-                        value={editor.seoDescription}
-                        onChange={e =>
-                          setEditor(v => ({
-                            ...v,
-                            seoDescription: e.target.value
-                          }))
-                        }
-                      />
-                    </label>
-                  </div>
-                </div>
-              </div>
-            </form>
           )}
 
           {/* WEBSITE SETTINGS */}
@@ -1796,7 +1425,7 @@ async function saveForms(event) {
                   <p className="admin-eyebrow">CONFIGURATION</p>
                   <h1>Website settings</h1>
                   <p className="admin-muted">
-                    Manage your site identity, contact details, blog and SEO.
+                    Manage your site identity, contact details and SEO.
                   </p>
                 </div>
               </div>
@@ -1897,67 +1526,6 @@ async function saveForms(event) {
                     }
                   />
                 </label>
-              </div>
-
-              <div className="admin-panel">
-                <h2>Blog section</h2>
-                <p className="admin-muted">
-                  Control the blog area displayed on your homepage.
-                </p>
-
-                <label>
-                  Section heading
-                  <input
-                    value={settings.blogSectionTitle}
-                    onChange={e =>
-                      setSettings(s => ({
-                        ...s,
-                        blogSectionTitle: e.target.value
-                      }))
-                    }
-                  />
-                </label>
-
-                <label>
-                  Section description
-                  <textarea
-                    rows="2"
-                    value={settings.blogSectionDescription}
-                    onChange={e =>
-                      setSettings(s => ({
-                        ...s,
-                        blogSectionDescription: e.target.value
-                      }))
-                    }
-                  />
-                </label>
-
-                <label>
-                  Posts to show
-                  <input
-                    type="number"
-                    min="1"
-                    max="24"
-                    value={settings.postsPerPage}
-                    onChange={e =>
-                      setSettings(s => ({
-                        ...s,
-                        postsPerPage: e.target.value
-                      }))
-                    }
-                  />
-                </label>
-
-                <Toggle
-                  label="Show blog section on homepage"
-                  checked={settings.showBlogSection}
-                  onChange={v =>
-                    setSettings(s => ({
-                      ...s,
-                      showBlogSection: v
-                    }))
-                  }
-                />
               </div>
 
               <div className="admin-panel">
@@ -2387,7 +1955,7 @@ async function saveForms(event) {
               <p className="admin-eyebrow">ASSET MANAGER</p>
               <h1>Media library</h1>
               <p className="admin-muted">
-                Uploaded images can be reused in projects, branding, blogs and forms.
+                Uploaded images can be reused in projects, branding and forms.
               </p>
               <label>
                 Upload image
@@ -2701,69 +2269,6 @@ async function saveForms(event) {
 
         </div>
       </main>
-    </div>
-  )
-}
-
-// Blog table
-function BlogTable({ blogs, onEdit, onDelete }) {
-  const safeBlogs = Array.isArray(blogs) ? blogs : []
-
-  if (!safeBlogs.length) {
-    return (
-      <div className="admin-empty">
-        <strong>No articles yet.</strong>
-        <p>Create your first blog post to get started.</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="admin-table-wrap">
-      <table className="admin-table">
-        <thead>
-          <tr>
-            <th>ARTICLE</th>
-            <th>CATEGORY</th>
-            <th>STATUS</th>
-            <th>UPDATED</th>
-            <th />
-          </tr>
-        </thead>
-
-        <tbody>
-          {safeBlogs.map(blog => (
-            <tr key={blog.id}>
-              <td>
-                <strong>{blog.title}</strong>
-                <small>/blog/{blog.slug}</small>
-              </td>
-
-              <td>{blog.category}</td>
-
-              <td>
-                <span className={`admin-status ${blog.status}`}>
-                  {blog.status}
-                </span>
-              </td>
-
-              <td>{dateLabel(blog.updatedAt)}</td>
-
-              <td>
-                <div className="admin-row-actions">
-                  <button onClick={() => onEdit(blog)}>
-                    Edit
-                  </button>
-
-                  <button onClick={() => onDelete(blog)}>
-                    Delete
-                  </button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   )
 }
