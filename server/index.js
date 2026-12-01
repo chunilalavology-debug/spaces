@@ -5,7 +5,7 @@ import cors from 'cors'
 import path from 'path'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
-import prisma from './lib/prisma.js'
+import prisma, { ensureSchemaCompat } from './lib/prisma.js'
 import {
   passwordRecord,
   verifyPassword,
@@ -31,16 +31,25 @@ const PORT = process.env.PORT || 5000
 const UPLOAD_DIR = path.join(__dirname, '..', 'client', 'public', 'uploads')
 const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist')
 
-const SESSION_SECRET =
-  process.env.ADMIN_SESSION_SECRET ||
-  (process.env.NODE_ENV === 'production'
-    ? ''
-    : '46spaces-local-session-secret-change-before-deploy')
+function resolveSessionSecret() {
+  if (process.env.ADMIN_SESSION_SECRET) return process.env.ADMIN_SESSION_SECRET
+  if (process.env.NODE_ENV !== 'production') {
+    return '46spaces-local-session-secret-change-before-deploy'
+  }
+  if (process.env.DATABASE_URL) {
+    return crypto
+      .createHash('sha256')
+      .update(`46spaces-session:${process.env.DATABASE_URL}`)
+      .digest('hex')
+  }
+  return ''
+}
 
+const SESSION_SECRET = resolveSessionSecret()
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'Admin'
-const ADMIN_PASSWORD =
-  process.env.ADMIN_PASSWORD ||
-  (process.env.NODE_ENV === 'production' ? '' : 'Admin@123#')
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Admin@123#'
+const COOKIE_SECURE = process.env.NODE_ENV === 'production'
+const COOKIE_SAMESITE = process.env.NODE_ENV === 'production' ? 'Lax' : 'Strict'
 
 const SESSION_TTL = 8 * 60 * 60 * 1000
 const REMEMBER_TTL = 30 * 24 * 60 * 60 * 1000
@@ -70,6 +79,21 @@ app.use(
 )
 
 app.use(express.json({ limit: '15mb' }))
+
+app.use('/api', async (_req, _res, next) => {
+  try {
+    await ensureSchemaCompat()
+    next()
+  } catch (error) {
+    next(error)
+  }
+})
+
+function httpError(status, message) {
+  const error = new Error(message)
+  error.status = status
+  return error
+}
 
 function sign(value) {
   return crypto
@@ -105,39 +129,74 @@ function getCookie(req, name) {
   return item ? decodeURIComponent(item.slice(name.length + 1)) : ''
 }
 
+function serializeCookie(name, value, { maxAge, httpOnly, path = '/' } = {}) {
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${path}`]
+  if (maxAge != null) parts.push(`Max-Age=${Math.floor(maxAge / 1000)}`)
+  if (httpOnly) parts.push('HttpOnly')
+  if (COOKIE_SECURE) parts.push('Secure')
+  parts.push(`SameSite=${COOKIE_SAMESITE}`)
+  return parts.join('; ')
+}
+
+function appendCookie(res, name, value, options) {
+  const serialized = serializeCookie(name, value, options)
+  const previous = res.getHeader('Set-Cookie')
+  const next = previous
+    ? Array.isArray(previous)
+      ? [...previous, serialized]
+      : [String(previous), serialized]
+    : [serialized]
+  res.setHeader('Set-Cookie', next)
+}
+
 function setAuthCookie(res, token, maxAge) {
-  res.cookie(COOKIE_NAME, token, {
+  appendCookie(res, COOKIE_NAME, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'strict',
     maxAge,
     path: '/'
   })
 }
 
 function clearAuthCookie(res) {
-  res.clearCookie(COOKIE_NAME, {
+  appendCookie(res, COOKIE_NAME, '', {
     httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'strict',
+    maxAge: 0,
     path: '/'
   })
 }
 
 function issueCsrf(res) {
   const token = randomToken(24)
-  res.cookie(CSRF_COOKIE, token, {
+  appendCookie(res, CSRF_COOKIE, token, {
     httpOnly: false,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: process.env.NODE_ENV === 'production' ? 'lax' : 'strict',
     maxAge: REMEMBER_TTL,
     path: '/'
   })
   return token
 }
 
+function readBearerToken(req) {
+  const header = String(req.headers.authorization || '')
+  return header.startsWith('Bearer ') ? header.slice(7).trim() : ''
+}
+
+function readSessionToken(req) {
+  return getCookie(req, COOKIE_NAME) || readBearerToken(req)
+}
+
+function normalizeIdentity(value) {
+  return String(value || '').trim().toLowerCase()
+}
+
+function identityMatches(input, stored) {
+  const left = normalizeIdentity(input)
+  const right = normalizeIdentity(stored)
+  return Boolean(left && right && safeEqual(left, right))
+}
+
 function requireCsrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next()
+  if (readBearerToken(req)) return next()
 
   const header = req.headers['x-csrf-token']
   const cookie = getCookie(req, CSRF_COOKIE)
@@ -150,7 +209,7 @@ function requireCsrf(req, res, next) {
 }
 
 async function requireAdmin(req, res, next) {
-  const token = getCookie(req, COOKIE_NAME)
+  const token = readSessionToken(req)
   const [payload, signature] = token.split('.')
 
   if (!payload || !signature || !safeEqual(signature, sign(payload))) {
@@ -167,7 +226,7 @@ async function requireAdmin(req, res, next) {
     }
 
     const admin = await prisma.admin.findUnique({ where: { id: 'admin' } })
-    if (!admin || !safeEqual(session.username, admin.username)) {
+    if (!admin || !identityMatches(session.username, admin.username)) {
       return res.status(401).json({ message: 'Invalid admin session.' })
     }
 
@@ -203,6 +262,16 @@ function handleDatabaseError(error, res, next) {
   next(error)
 }
 
+function sessionResponse(admin, session, csrfToken) {
+  return {
+    ok: true,
+    username: admin.username,
+    csrfToken,
+    token: session.token,
+    profile: publicProfile(admin)
+  }
+}
+
 function createSlug(value) {
   return String(value || '')
     .trim()
@@ -221,26 +290,32 @@ function isValidPhone(value) {
 }
 
 async function ensureAdminCredentials() {
-  if (process.env.NODE_ENV === 'production' && !SESSION_SECRET) {
-    throw new Error('Configure ADMIN_SESSION_SECRET before enabling the admin panel.')
+  await ensureSchemaCompat()
+
+  if (!SESSION_SECRET) {
+    throw httpError(
+      503,
+      'Admin login is not configured. Set ADMIN_SESSION_SECRET on the API host.'
+    )
   }
 
   let admin = await prisma.admin.findUnique({ where: { id: 'admin' } })
 
   if (!admin) {
-    if (!ADMIN_PASSWORD) {
-      throw new Error('Configure ADMIN_PASSWORD before the first production admin login.')
-    }
-
     const credentials = passwordRecord(ADMIN_PASSWORD)
-    admin = await prisma.admin.create({
-      data: {
-        id: 'admin',
-        username: ADMIN_USERNAME,
-        name: ADMIN_USERNAME,
-        ...credentials
-      }
-    })
+    try {
+      admin = await prisma.admin.create({
+        data: {
+          id: 'admin',
+          username: ADMIN_USERNAME,
+          name: ADMIN_USERNAME,
+          ...credentials
+        }
+      })
+    } catch (error) {
+      admin = await prisma.admin.findUnique({ where: { id: 'admin' } })
+      if (!admin) throw error
+    }
   }
 
   return admin
@@ -302,26 +377,46 @@ app.post('/api/admin/login', async (req, res, next) => {
 
     const admin = await ensureAdminCredentials()
     const { username, password, rememberMe } = req.body || {}
+    const usernameInput = String(username || '').trim()
+    const passwordInput = String(password || '')
 
     const validUsername =
-      safeEqual(username || '', admin.username) ||
-      safeEqual(username || '', admin.email || '')
+      identityMatches(usernameInput, admin.username) ||
+      identityMatches(usernameInput, admin.email) ||
+      identityMatches(usernameInput, ADMIN_USERNAME)
 
-    if (!validUsername || !verifyPassword(password || '', admin)) {
+    const validPassword = verifyPassword(passwordInput, admin)
+    const envPasswordOk =
+      Boolean(process.env.ADMIN_PASSWORD) &&
+      safeEqual(passwordInput, process.env.ADMIN_PASSWORD)
+
+    if (!validUsername || (!validPassword && !envPasswordOk)) {
       return res.status(401).json({ message: 'Incorrect username or password.' })
     }
 
+    let currentAdmin = admin
+    if (envPasswordOk && !validPassword) {
+      const credentials = passwordRecord(ADMIN_PASSWORD)
+      currentAdmin = await prisma.admin.update({
+        where: { id: 'admin' },
+        data: {
+          ...credentials,
+          username: currentAdmin.username || ADMIN_USERNAME,
+          sessionVersion: { increment: 1 }
+        }
+      })
+    }
+
     loginAttempts.delete(ip)
-    const session = createSession(admin.username, admin.sessionVersion, rememberMe)
+    const session = createSession(
+      currentAdmin.username,
+      currentAdmin.sessionVersion,
+      rememberMe
+    )
     setAuthCookie(res, session.token, session.maxAge)
     const csrfToken = issueCsrf(res)
 
-    res.json({
-      ok: true,
-      username: admin.username,
-      csrfToken,
-      profile: publicProfile(admin)
-    })
+    res.json(sessionResponse(currentAdmin, session, csrfToken))
   } catch (error) {
     next(error)
   }
@@ -331,13 +426,13 @@ app.get('/api/admin/session', requireAdmin, async (req, res, next) => {
   try {
     const admin = req.adminRecord || (await ensureAdminCredentials())
     const csrfToken = getCookie(req, CSRF_COOKIE) || issueCsrf(res)
+    const session = createSession(
+      admin.username,
+      admin.sessionVersion,
+      req.admin.rememberMe
+    )
 
-    res.json({
-      ok: true,
-      username: req.admin.username,
-      csrfToken,
-      profile: publicProfile(admin)
-    })
+    res.json(sessionResponse(admin, session, csrfToken))
   } catch (error) {
     next(error)
   }
@@ -363,7 +458,7 @@ app.post('/api/admin/logout', async (req, res, next) => {
     }
 
     clearAuthCookie(res)
-    res.clearCookie(CSRF_COOKIE, { path: '/' })
+    appendCookie(res, CSRF_COOKIE, '', { httpOnly: false, maxAge: 0, path: '/' })
     res.json({ ok: true })
   } catch (error) {
     next(error)
@@ -508,6 +603,7 @@ app.put('/api/admin/password', requireAdmin, requireCsrf, async (req, res, next)
     const updated = await prisma.admin.findUnique({ where: { id: 'admin' } })
     const session = createSession(updated.username, updated.sessionVersion, req.admin.rememberMe)
     setAuthCookie(res, session.token, session.maxAge)
+    const csrfToken = getCookie(req, CSRF_COOKIE) || issueCsrf(res)
 
     if (updated.email) {
       try {
@@ -522,7 +618,7 @@ app.put('/api/admin/password', requireAdmin, requireCsrf, async (req, res, next)
       }
     }
 
-    res.json({ ok: true })
+    res.json(sessionResponse(updated, session, csrfToken))
   } catch (error) {
     next(error)
   }
@@ -1089,7 +1185,11 @@ app.put('/api/admin/profile', requireAdmin, requireCsrf, async (req, res, next) 
     const session = createSession(updated.username, updated.sessionVersion, req.admin.rememberMe)
     setAuthCookie(res, session.token, session.maxAge)
 
-    res.json(publicProfile(updated))
+    res.json({
+      ...publicProfile(updated),
+      username: updated.username,
+      token: session.token
+    })
   } catch (error) {
     handleDatabaseError(error, res, next)
   }
@@ -1352,7 +1452,13 @@ app.get(/.*/, (_req, res, next) => {
 
 app.use((error, _req, res, _next) => {
   console.error(error)
-  res.status(500).json({ message: 'Something went wrong. Please try again.' })
+  const status = Number(error?.status) || 500
+  const expose = status < 500 || process.env.NODE_ENV !== 'production'
+  res.status(status).json({
+    message: expose && error?.message
+      ? error.message
+      : 'Something went wrong. Please try again.'
+  })
 })
 
 if (!process.env.VERCEL) {

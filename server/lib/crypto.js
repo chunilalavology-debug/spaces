@@ -1,19 +1,32 @@
 import crypto from 'crypto'
 
+const SCRYPT_OPTIONS = { maxmem: 64 * 1024 * 1024 }
+
 export function passwordRecord(password) {
   const salt = crypto.randomBytes(16).toString('hex')
-  const hash = crypto.scryptSync(String(password), salt, 64).toString('hex')
+  const hash = crypto
+    .scryptSync(String(password), salt, 64, SCRYPT_OPTIONS)
+    .toString('hex')
   return { salt, hash }
 }
 
 export function verifyPassword(password, record) {
-  if (!record?.salt || !record?.hash) return false
-  const actual = crypto.scryptSync(String(password), record.salt, 64)
-  const expected = Buffer.from(record.hash, 'hex')
-  return (
-    actual.length === expected.length &&
-    crypto.timingSafeEqual(actual, expected)
-  )
+  try {
+    if (!record?.salt || !record?.hash) return false
+    const actual = crypto.scryptSync(
+      String(password),
+      record.salt,
+      64,
+      SCRYPT_OPTIONS
+    )
+    const expected = Buffer.from(record.hash, 'hex')
+    return (
+      actual.length === expected.length &&
+      crypto.timingSafeEqual(actual, expected)
+    )
+  } catch {
+    return false
+  }
 }
 
 export function safeEqual(a, b) {

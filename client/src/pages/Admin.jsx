@@ -39,6 +39,7 @@ const defaults = {
 }
 
 let sessionCsrf = ''
+let sessionToken = ''
 
 const CSRF_SKIP = ['/admin/login', '/admin/forgot-password', '/admin/reset-password']
 
@@ -47,12 +48,32 @@ function readCsrfCookie() {
   return match ? decodeURIComponent(match[1]) : ''
 }
 
+function readStoredSessionToken() {
+  try {
+    return sessionStorage.getItem('spaces_admin_token') || ''
+  } catch {
+    return ''
+  }
+}
+
+sessionToken = readStoredSessionToken()
+
 function resolveCsrfToken() {
   return sessionCsrf || readCsrfCookie()
 }
 
 function storeCsrfToken(token) {
   if (token) sessionCsrf = token
+}
+
+function storeSessionToken(token) {
+  sessionToken = token || ''
+  try {
+    if (token) sessionStorage.setItem('spaces_admin_token', token)
+    else sessionStorage.removeItem('spaces_admin_token')
+  } catch {
+    // Ignore storage failures in private mode.
+  }
 }
 
 async function api(url, options = {}) {
@@ -65,6 +86,10 @@ async function api(url, options = {}) {
   const headers = {
     ...(options.body ? { 'Content-Type': 'application/json' } : {}),
     ...options.headers
+  }
+
+  if (sessionToken) {
+    headers.Authorization = `Bearer ${sessionToken}`
   }
 
   if (mutating && !skipCsrf) {
@@ -190,6 +215,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
 
   function applySessionPayload(data) {
     storeCsrfToken(data?.csrfToken)
+    if (data?.token) storeSessionToken(data.token)
     const nextProfile = {
       ...emptyProfile,
       ...(data?.profile || {})
@@ -310,6 +336,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
         return loadData()
       })
       .catch(async () => {
+        storeSessionToken('')
         if (!resolveCsrfToken()) await refreshCsrf().catch(() => {})
       })
       .finally(() => setChecking(false))
@@ -324,7 +351,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
       const data = await api('/admin/login', {
         method: 'POST',
         body: JSON.stringify({
-          username: loginId,
+          username: loginId.trim(),
           password,
           rememberMe
         })
@@ -399,6 +426,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
     try {
       await api('/admin/logout', { method: 'POST' })
       sessionCsrf = ''
+      storeSessionToken('')
       setAuthenticated(false)
       setPassword('')
       setSection('overview')
@@ -507,13 +535,14 @@ const [selectedFormId, setSelectedFormId] = useState('')
     setError('')
 
     try {
-      await api('/admin/password', {
+      const passwordData = await api('/admin/password', {
         method: 'PUT',
         body: JSON.stringify({
           currentPassword,
           newPassword
         })
       })
+      applySessionPayload(passwordData)
 
       setCurrentPassword('')
       setNewPassword('')
@@ -854,10 +883,12 @@ async function saveForms(event) {
               <label>
                 Username or email
                 <input
-                  autoComplete="username"
-                  value={loginId}
-                  onChange={(e) => setLoginId(e.target.value)}
-                  required
+                    autoComplete="username"
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    required
+                    autoCapitalize="none"
+                    spellCheck="false"
                 />
               </label>
 
