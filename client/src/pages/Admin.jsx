@@ -13,7 +13,7 @@ import {
   ArrowLeft,
   MapPin
 } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import FormBuilder from '../components/admin/FormBuilder'
 import MenuEditor from '../components/admin/MenuEditor'
 import '../admin.css'
@@ -224,6 +224,26 @@ function extraEnquiryFields(item) {
   })
 }
 
+function normalizeEnquiryList(data) {
+  if (Array.isArray(data)) return data
+  if (Array.isArray(data?.enquiries)) return data.enquiries
+  return []
+}
+
+function mergeEnquiryLists(current, incoming) {
+  const currentById = new Map(
+    (Array.isArray(current) ? current : []).map((item) => [item.id, item])
+  )
+
+  return incoming.map((item) => {
+    const local = currentById.get(item.id)
+    if (local?.readAt && !item.readAt) {
+      return { ...item, readAt: local.readAt }
+    }
+    return item
+  })
+}
+
 export default function Admin() {
   const [authenticated, setAuthenticated] = useState(false)
   const [checking, setChecking] = useState(true)
@@ -250,6 +270,8 @@ export default function Admin() {
   const [enquiries, setEnquiries] = useState([])
   const [openEnquiryId, setOpenEnquiryId] = useState('')
   const [enquiryQuery, setEnquiryQuery] = useState('')
+  const knownEnquiryIdsRef = useRef(new Set())
+  const enquiryPollRef = useRef(false)
   const [settings, setSettings] = useState(defaults)
 
   const [editor, setEditor] = useState(null)
@@ -356,6 +378,9 @@ const [selectedFormId, setSelectedFormId] = useState('')
 
     setBlogs(safeBlogs)
     setEnquiries(safeEnquiries)
+    knownEnquiryIdsRef.current = new Set(
+      safeEnquiries.map((item) => item.id).filter(Boolean)
+    )
     setSettings({ ...defaults, ...safeSettings })
     setProjects(Array.isArray(projectData) ? projectData : [])
     setMenus({
@@ -404,6 +429,67 @@ const [selectedFormId, setSelectedFormId] = useState('')
       })
       .finally(() => setChecking(false))
   }, [])
+
+  async function refreshEnquiries() {
+    if (enquiryPollRef.current) return
+    enquiryPollRef.current = true
+
+    try {
+      const incoming = normalizeEnquiryList(await api('/admin/enquiries'))
+      setEnquiries((current) => mergeEnquiryLists(current, incoming))
+
+      const known = knownEnquiryIdsRef.current
+      const isFirstSync = known.size === 0
+      const newItems = incoming.filter((item) => item?.id && !known.has(item.id))
+      knownEnquiryIdsRef.current = new Set(
+        incoming.map((item) => item.id).filter(Boolean)
+      )
+
+      if (!isFirstSync && newItems.length) {
+        const newest = newItems[0]
+        setNotice(
+          newItems.length === 1
+            ? `New enquiry from ${newest.name || 'a visitor'}.`
+            : `${newItems.length} new enquiries received.`
+        )
+      }
+    } catch {
+      // Keep the current inbox if a background refresh fails.
+    } finally {
+      enquiryPollRef.current = false
+    }
+  }
+
+  useEffect(() => {
+    if (!authenticated) return undefined
+
+    let cancelled = false
+    const tick = () => {
+      if (!cancelled && document.visibilityState !== 'hidden') {
+        refreshEnquiries()
+      }
+    }
+
+    tick()
+    const timer = window.setInterval(
+      tick,
+      section === 'enquiries' ? 4000 : 8000
+    )
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') tick()
+    }
+
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [authenticated, section])
 
   // Admin login
   async function login(event) {
@@ -491,6 +577,8 @@ const [selectedFormId, setSelectedFormId] = useState('')
       sessionCsrf = ''
       storeSessionToken('')
       setAuthenticated(false)
+      knownEnquiryIdsRef.current = new Set()
+      setEnquiries([])
       setPassword('')
       setSection('overview')
       setEditor(null)
@@ -842,6 +930,7 @@ async function saveForms(event) {
     try {
       await api(`/admin/enquiries/${item.id}`, { method: 'DELETE' })
       setEnquiries((list) => list.filter((entry) => entry.id !== item.id))
+      knownEnquiryIdsRef.current.delete(item.id)
       if (openEnquiryId === item.id) setOpenEnquiryId('')
       setNotice('Enquiry deleted.')
     } catch (e) {
