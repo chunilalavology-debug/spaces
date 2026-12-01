@@ -137,6 +137,13 @@ const defaultSmtp = {
   notificationsEnabled: false
 }
 
+const GMAIL_SMTP = {
+  host: 'smtp.gmail.com',
+  port: 587,
+  encryption: 'tls',
+  fromName: '46Spaces'
+}
+
 const emptyProfile = {
   name: '',
   email: '',
@@ -701,6 +708,21 @@ async function saveForms(event) {
     }
   }
 
+  function applyGmailDefaults() {
+    setSmtp((current) => ({
+      ...current,
+      ...GMAIL_SMTP,
+      fromName: current.fromName || GMAIL_SMTP.fromName,
+      fromEmail: current.fromEmail || current.username || '',
+      replyTo: current.replyTo || current.fromEmail || current.username || '',
+      notificationsEnabled: true
+    }))
+    setSmtpMessage(
+      'Gmail values filled. Enter your Gmail address, App Password, then save.'
+    )
+    setError('')
+  }
+
   async function saveSmtp(event) {
     event.preventDefault()
     setSaving(true)
@@ -713,9 +735,9 @@ async function saveForms(event) {
         port: Number(smtp.port) || 587,
         username: smtp.username,
         encryption: smtp.encryption,
-        fromEmail: smtp.fromEmail,
-        fromName: smtp.fromName,
-        replyTo: smtp.replyTo,
+        fromEmail: smtp.fromEmail || smtp.username,
+        fromName: smtp.fromName || '46Spaces',
+        replyTo: smtp.replyTo || smtp.fromEmail || smtp.username,
         notificationsEnabled: smtp.notificationsEnabled
       }
       if (smtpPassword) payload.password = smtpPassword
@@ -1706,6 +1728,20 @@ async function saveForms(event) {
               </div>
 
               <div className="admin-panel">
+                <p className="admin-muted" style={{ marginBottom: 18 }}>
+                  For Gmail: turn on 2-Step Verification, then create an
+                  <strong> App Password</strong>. Normal Gmail password will not work.
+                  Enquiries still appear in the dashboard even if mail fails.
+                </p>
+                <div className="admin-row-actions" style={{ marginBottom: 18 }}>
+                  <button
+                    type="button"
+                    className="admin-secondary"
+                    onClick={applyGmailDefaults}
+                  >
+                    Use Gmail
+                  </button>
+                </div>
                 <div className="admin-form-grid">
                   <label>
                     SMTP host

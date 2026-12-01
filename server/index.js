@@ -1419,12 +1419,13 @@ app.post('/api/enquiries', async (req, res, next) => {
         const fields = enquiry.fields || {}
         const adminTemplate = pickEnquiryTemplateId(enquiry.type, enquiry.formId)
 
-        if (settings.contactEmail) {
+        const adminInbox = settings.contactEmail || smtp.fromEmail
+        if (adminInbox) {
           try {
             await sendTemplatedEmail({
               sessionSecret: SESSION_SECRET,
               templateId: adminTemplate,
-              to: settings.contactEmail,
+              to: adminInbox,
               replyTo: enquiry.email || undefined,
               vars: {
                 name: enquiry.name,
