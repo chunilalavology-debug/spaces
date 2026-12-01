@@ -1311,6 +1311,26 @@ app.get('/api/admin/enquiries', requireAdmin, async (_req, res, next) => {
   }
 })
 
+app.post('/api/admin/enquiries/:id/read', requireAdmin, requireCsrf, async (req, res, next) => {
+  try {
+    const existing = await prisma.enquiry.findUnique({ where: { id: req.params.id } })
+    if (!existing) return res.status(404).json({ message: 'Enquiry not found.' })
+
+    if (existing.readAt) {
+      return res.json(existing)
+    }
+
+    res.json(
+      await prisma.enquiry.update({
+        where: { id: req.params.id },
+        data: { readAt: new Date() }
+      })
+    )
+  } catch (error) {
+    handleDatabaseError(error, res, next)
+  }
+})
+
 app.delete('/api/admin/enquiries/:id', requireAdmin, requireCsrf, async (req, res, next) => {
   try {
     const existing = await prisma.enquiry.findUnique({ where: { id: req.params.id } })
@@ -1392,47 +1412,51 @@ app.post('/api/enquiries', async (req, res, next) => {
       }
     })
 
-    const smtp = await getSmtpConfig(SESSION_SECRET)
-    if (smtp.notificationsEnabled) {
-      const settings = await getSettings()
-      const fields = enquiry.fields || {}
-      const adminTemplate = pickEnquiryTemplateId(enquiry.type, enquiry.formId)
+    try {
+      const smtp = await getSmtpConfig(SESSION_SECRET)
+      if (smtp.notificationsEnabled) {
+        const settings = await getSettings()
+        const fields = enquiry.fields || {}
+        const adminTemplate = pickEnquiryTemplateId(enquiry.type, enquiry.formId)
 
-      if (settings.contactEmail) {
-        try {
-          await sendTemplatedEmail({
-            sessionSecret: SESSION_SECRET,
-            templateId: adminTemplate,
-            to: settings.contactEmail,
-            replyTo: enquiry.email || undefined,
-            vars: {
-              name: enquiry.name,
-              type: enquiry.type,
-              fields,
-              message: enquiry.message
-            }
-          })
-        } catch (error) {
-          console.error('Admin enquiry email failed:', error.message)
+        if (settings.contactEmail) {
+          try {
+            await sendTemplatedEmail({
+              sessionSecret: SESSION_SECRET,
+              templateId: adminTemplate,
+              to: settings.contactEmail,
+              replyTo: enquiry.email || undefined,
+              vars: {
+                name: enquiry.name,
+                type: enquiry.type,
+                fields,
+                message: enquiry.message
+              }
+            })
+          } catch (error) {
+            console.error('Admin enquiry email failed:', error.message)
+          }
+        }
+
+        if (enquiry.email) {
+          try {
+            await sendTemplatedEmail({
+              sessionSecret: SESSION_SECRET,
+              templateId: 'customer_confirmation',
+              to: enquiry.email,
+              vars: {
+                name: enquiry.name,
+                fields,
+                message: enquiry.message
+              }
+            })
+          } catch (error) {
+            console.error('Customer confirmation email failed:', error.message)
+          }
         }
       }
-
-      if (enquiry.email) {
-        try {
-          await sendTemplatedEmail({
-            sessionSecret: SESSION_SECRET,
-            templateId: 'customer_confirmation',
-            to: enquiry.email,
-            vars: {
-              name: enquiry.name,
-              fields,
-              message: enquiry.message
-            }
-          })
-        } catch (error) {
-          console.error('Customer confirmation email failed:', error.message)
-        }
-      }
+    } catch (error) {
+      console.error('Enquiry email skipped:', error.message)
     }
 
     res.status(201).json({ ok: true, id: enquiry.id })

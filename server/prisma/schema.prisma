@@ -80,6 +80,7 @@ model Enquiry {
   message     String?  @db.Text
   fields      Json?
   formId      String?
+  readAt      DateTime?
   createdAt   DateTime @default(now())
 
   @@index([createdAt])

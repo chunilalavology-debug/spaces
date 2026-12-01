@@ -1,5 +1,18 @@
 
-import { UserRound, Eye, EyeOff } from 'lucide-react'
+import {
+  UserRound,
+  Eye,
+  EyeOff,
+  Mail,
+  MailOpen,
+  Phone,
+  Trash2,
+  Reply,
+  Inbox,
+  Search,
+  ArrowLeft,
+  MapPin
+} from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import FormBuilder from '../components/admin/FormBuilder'
 import MenuEditor from '../components/admin/MenuEditor'
@@ -163,6 +176,54 @@ const dateLabel = value =>
       })
     : '—'
 
+function inboxDate(value) {
+  if (!value) return ''
+  const date = new Date(value)
+  const now = new Date()
+  if (date.toDateString() === now.toDateString()) {
+    return date.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+  }
+  if (date.getFullYear() === now.getFullYear()) {
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+  }
+  return date.toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
+}
+
+function enquiryIsUnread(item) {
+  return !item?.readAt
+}
+
+function enquirySnippet(item) {
+  const text = String(item?.message || item?.topic || item?.type || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!text) return '(No message)'
+  return text.length > 92 ? `${text.slice(0, 92)}…` : text
+}
+
+function enquiryInitial(name) {
+  const letter = String(name || '?').trim().charAt(0)
+  return letter ? letter.toUpperCase() : '?'
+}
+
+function extraEnquiryFields(item) {
+  if (!item?.fields || typeof item.fields !== 'object' || Array.isArray(item.fields)) {
+    return []
+  }
+
+  return Object.entries(item.fields).filter(([key, value]) => {
+    if (['name', 'email', 'phone', 'message', 'consent'].includes(key)) return false
+    return value != null && String(value).trim() !== ''
+  })
+}
+
 export default function Admin() {
   const [authenticated, setAuthenticated] = useState(false)
   const [checking, setChecking] = useState(true)
@@ -187,6 +248,8 @@ export default function Admin() {
 
   const [blogs, setBlogs] = useState([])
   const [enquiries, setEnquiries] = useState([])
+  const [openEnquiryId, setOpenEnquiryId] = useState('')
+  const [enquiryQuery, setEnquiryQuery] = useState('')
   const [settings, setSettings] = useState(defaults)
 
   const [editor, setEditor] = useState(null)
@@ -735,6 +798,38 @@ async function saveForms(event) {
     )
   }
 
+  async function markEnquiryRead(item) {
+    if (!item?.id || item.readAt) return
+
+    setEnquiries((list) =>
+      list.map((entry) =>
+        entry.id === item.id
+          ? { ...entry, readAt: entry.readAt || new Date().toISOString() }
+          : entry
+      )
+    )
+
+    try {
+      const updated = await api(`/admin/enquiries/${item.id}/read`, {
+        method: 'POST'
+      })
+      if (updated?.readAt) {
+        setEnquiries((list) =>
+          list.map((entry) =>
+            entry.id === item.id ? { ...entry, readAt: updated.readAt } : entry
+          )
+        )
+      }
+    } catch {
+      // Keep the optimistic read state so the inbox still feels Gmail-like.
+    }
+  }
+
+  function openEnquiry(item) {
+    setOpenEnquiryId(item.id)
+    markEnquiryRead(item)
+  }
+
   async function deleteEnquiry(item) {
     if (
       !window.confirm(
@@ -747,6 +842,7 @@ async function saveForms(event) {
     try {
       await api(`/admin/enquiries/${item.id}`, { method: 'DELETE' })
       setEnquiries((list) => list.filter((entry) => entry.id !== item.id))
+      if (openEnquiryId === item.id) setOpenEnquiryId('')
       setNotice('Enquiry deleted.')
     } catch (e) {
       setError(e.message)
@@ -801,6 +897,24 @@ async function saveForms(event) {
   const safeEnquiryList = Array.isArray(enquiries)
     ? enquiries
     : []
+
+  const unreadEnquiryCount = safeEnquiryList.filter(enquiryIsUnread).length
+
+  const filteredEnquiries = useMemo(() => {
+    const query = enquiryQuery.trim().toLowerCase()
+    const list = Array.isArray(enquiries) ? enquiries : []
+    if (!query) return list
+
+    return list.filter((item) =>
+      `${item.name || ''} ${item.email || ''} ${item.phone || ''} ${item.type || ''} ${item.message || ''}`
+        .toLowerCase()
+        .includes(query)
+    )
+  }, [enquiries, enquiryQuery])
+
+  const selectedEnquiry =
+    filteredEnquiries.find((item) => item.id === openEnquiryId) ||
+    safeEnquiryList.find((item) => item.id === openEnquiryId)
 
   const published = safeBlogList.filter(
     item => item.status === 'published'
@@ -1093,6 +1207,9 @@ async function saveForms(event) {
               {id === 'blogs' && (
                 <small>{safeBlogList.length}</small>
               )}
+              {id === 'enquiries' && unreadEnquiryCount > 0 && (
+                <small>{unreadEnquiryCount}</small>
+              )}
             </button>
           ))}
         </nav>
@@ -1244,7 +1361,11 @@ async function saveForms(event) {
                   <strong>
                     {safeEnquiryList.length.toString().padStart(2, '0')}
                   </strong>
-                  <small>Website submissions</small>
+                  <small>
+                    {unreadEnquiryCount
+                      ? `${unreadEnquiryCount} unread`
+                      : 'Website submissions'}
+                  </small>
                 </article>
               </div>
 
@@ -2321,60 +2442,170 @@ async function saveForms(event) {
                   <p className="admin-eyebrow">INBOX</p>
                   <h1>Website enquiries</h1>
                   <p className="admin-muted">
-                    Messages submitted through your website forms.
+                    New messages stay bold until you open them.
                   </p>
                 </div>
               </div>
 
-              <div className="admin-panel">
-                <div className="admin-enquiries">
-                  {safeEnquiryList.length ? (
-                    safeEnquiryList.map(item => (
-                      <article key={item.id}>
-                        <div>
-                          <strong>{item.name}</strong>
-                          <span>
-                            {item.type} · {dateLabel(item.createdAt)}
-                          </span>
-                        </div>
-
-                        <a href={`mailto:${item.email}`}>
-                          {item.email}
-                        </a>
-
-                        {item.phone && (
-                          <span>{item.phone}</span>
-                        )}
-
-                        {item.message && (
-                          <p>{item.message}</p>
-                        )}
-                        {item.fields && (
-                          <div className="admin-enquiry-fields">
-                            {Object.entries(item.fields)
-                              .filter(([key]) => !['name', 'email', 'phone', 'message', 'consent'].includes(key))
-                              .map(([key, value]) => (
-                                <p key={key}><strong>{key}:</strong> {String(value)}</p>
-                              ))}
-                          </div>
-                        )}
-
-                        <div className="admin-row-actions">
-                          <button
-                            type="button"
-                            onClick={() => deleteEnquiry(item)}
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </article>
-                    ))
-                  ) : (
-                    <div className="admin-empty">
-                      No enquiries received yet.
-                    </div>
-                  )}
+              <div className="admin-inbox">
+                <div className="admin-inbox-toolbar">
+                  <div className="admin-inbox-search">
+                    <Search size={16} strokeWidth={1.8} />
+                    <input
+                      value={enquiryQuery}
+                      onChange={(e) => setEnquiryQuery(e.target.value)}
+                      placeholder="Search mail"
+                      aria-label="Search enquiries"
+                    />
+                  </div>
+                  <span className="admin-inbox-count">
+                    {unreadEnquiryCount
+                      ? `${unreadEnquiryCount} unread`
+                      : `${safeEnquiryList.length} messages`}
+                  </span>
                 </div>
+
+                {selectedEnquiry ? (
+                  <div className="admin-mail">
+                    <div className="admin-mail-toolbar">
+                      <button
+                        type="button"
+                        className="admin-mail-icon-btn"
+                        onClick={() => setOpenEnquiryId('')}
+                      >
+                        <ArrowLeft size={18} strokeWidth={1.8} />
+                        Back to inbox
+                      </button>
+                      <div className="admin-mail-toolbar-actions">
+                        {selectedEnquiry.email && (
+                          <a
+                            className="admin-mail-icon-btn"
+                            href={`mailto:${selectedEnquiry.email}`}
+                          >
+                            <Reply size={16} strokeWidth={1.8} />
+                            Reply
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          className="admin-mail-icon-btn is-danger"
+                          onClick={() => deleteEnquiry(selectedEnquiry)}
+                        >
+                          <Trash2 size={16} strokeWidth={1.8} />
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="admin-mail-header">
+                      <div className="admin-mail-avatar" aria-hidden="true">
+                        {enquiryInitial(selectedEnquiry.name)}
+                      </div>
+                      <div className="admin-mail-heading">
+                        <h2>{selectedEnquiry.type || 'Website enquiry'}</h2>
+                        <p>
+                          <span>{selectedEnquiry.name}</span>
+                          {selectedEnquiry.email ? (
+                            <>
+                              {' <'}
+                              <a href={`mailto:${selectedEnquiry.email}`}>
+                                {selectedEnquiry.email}
+                              </a>
+                              {'>'}
+                            </>
+                          ) : null}
+                        </p>
+                      </div>
+                      <time dateTime={selectedEnquiry.createdAt || ''}>
+                        {dateLabel(selectedEnquiry.createdAt)}
+                      </time>
+                    </div>
+
+                    <div className="admin-mail-meta">
+                      {selectedEnquiry.email && (
+                        <span>
+                          <Mail size={14} strokeWidth={1.8} />
+                          {selectedEnquiry.email}
+                        </span>
+                      )}
+                      {selectedEnquiry.phone && (
+                        <a href={`tel:${selectedEnquiry.phone}`}>
+                          <Phone size={14} strokeWidth={1.8} />
+                          {selectedEnquiry.phone}
+                        </a>
+                      )}
+                      {selectedEnquiry.location && (
+                        <span>
+                          <MapPin size={14} strokeWidth={1.8} />
+                          {selectedEnquiry.location}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="admin-mail-body">
+                      {selectedEnquiry.message ? (
+                        <p>{selectedEnquiry.message}</p>
+                      ) : (
+                        <p className="admin-muted">No message was included.</p>
+                      )}
+                      {extraEnquiryFields(selectedEnquiry).length > 0 && (
+                        <dl className="admin-mail-fields">
+                          {extraEnquiryFields(selectedEnquiry).map(([key, value]) => (
+                            <div key={key}>
+                              <dt>{key}</dt>
+                              <dd>{String(value)}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      )}
+                    </div>
+                  </div>
+                ) : filteredEnquiries.length ? (
+                  <div className="admin-inbox-list" role="list">
+                    {filteredEnquiries.map((item) => {
+                      const unread = enquiryIsUnread(item)
+                      const TypeIcon = unread ? Mail : MailOpen
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          role="listitem"
+                          className={`admin-inbox-row ${unread ? 'is-unread' : 'is-read'}`}
+                          onClick={() => openEnquiry(item)}
+                        >
+                          <span className="admin-inbox-avatar" aria-hidden="true">
+                            {enquiryInitial(item.name)}
+                          </span>
+                          <span className="admin-inbox-sender">{item.name || 'Visitor'}</span>
+                          <span className="admin-inbox-preview">
+                            <span className="admin-inbox-type">
+                              <TypeIcon size={13} strokeWidth={2} />
+                              {item.type || 'Enquiry'}
+                            </span>
+                            <span className="admin-inbox-snippet">
+                              {enquirySnippet(item)}
+                            </span>
+                          </span>
+                          <time className="admin-inbox-date" dateTime={item.createdAt || ''}>
+                            {inboxDate(item.createdAt)}
+                          </time>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="admin-empty">
+                    <Inbox size={28} strokeWidth={1.5} />
+                    <strong>
+                      {enquiryQuery ? 'No matching messages.' : 'No enquiries received yet.'}
+                    </strong>
+                    <p>
+                      {enquiryQuery
+                        ? 'Try a different name, email or keyword.'
+                        : 'Messages from website forms will appear here.'}
+                    </p>
+                  </div>
+                )}
               </div>
             </>
           )}

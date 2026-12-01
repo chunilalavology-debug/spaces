@@ -155,7 +155,14 @@ export async function ensureEmailTemplates() {
 }
 
 export async function getSmtpConfig(sessionSecret) {
-  const settings = await prisma.smtpSetting.findUnique({ where: { id: 'main' } })
+  let settings = null
+  try {
+    settings = await prisma.smtpSetting.findUnique({ where: { id: 'main' } })
+  } catch (error) {
+    console.warn('SMTP settings unavailable:', error.message)
+    settings = null
+  }
+
   if (!settings) {
     return {
       host: '',
