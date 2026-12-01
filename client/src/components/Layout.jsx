@@ -333,7 +333,11 @@ export default function Layout({
         <div className="footer-main">
           <div className="footer-brand">
             <Link className="footer-wordmark" to="/" aria-label={`${siteName} home`}>
-              46SPΛCES
+              <img
+                className="footer-logo"
+                src={siteSettings.logoUrl || '/assets/logo.png'}
+                alt={siteName}
+              />
             </Link>
             <p className="footer-tagline">Spaces, Redefined.</p>
           </div>
