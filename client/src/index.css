@@ -784,6 +784,11 @@
     }
     .footer-value a { color: inherit; }
     .footer-value a:hover { color: var(--ink); }
+    .footer-socials {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 18px;
+    }
     .footer-follow {
       display: inline-flex;
       align-items: center;

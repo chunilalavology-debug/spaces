@@ -27,6 +27,31 @@ function InstagramIcon() {
   )
 }
 
+function LinkedInIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3" />
+      <path d="M8 10.2v6.2M8 7.6v.2M12.2 16.4v-3.6c0-1.2.8-2 1.9-2s1.9.8 1.9 2v3.6" />
+    </svg>
+  )
+}
+
+function FacebookIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3" />
+      <path d="M13.2 17.5v-4.8h1.6l.3-1.8h-1.9V9.7c0-.5.2-.9.9-.9h1.1V7.2h-1.5c-1.8 0-2.7 1.1-2.7 2.8v1.1H9.4v1.8h1.6v4.8" />
+    </svg>
+  )
+}
+
+function socialHref(value, fallbackHost) {
+  const raw = String(value || '').trim()
+  if (!raw) return ''
+  if (/^https?:\/\//i.test(raw)) return raw
+  return `https://${fallbackHost}/${raw.replace(/^@/, '')}`
+}
+
 function telHref(phone) {
   return `tel:${String(phone).replace(/[^\d+]/g, '')}`
 }
@@ -265,6 +290,8 @@ export default function Layout({
   const phone = siteSettings.contactPhone || FOOTER_DEFAULTS.phone
   const email = siteSettings.contactEmail || FOOTER_DEFAULTS.email
   const instagram = instagramLink(siteSettings.instagram)
+  const linkedinHref = socialHref(siteSettings.linkedin, 'linkedin.com/in')
+  const facebookHref = socialHref(siteSettings.facebook, 'facebook.com')
   const siteName = siteSettings.siteName || '46Spaces'
 
   return (
@@ -365,7 +392,7 @@ export default function Layout({
             </div>
             <div className="footer-row">
               <span className="footer-label">Follow</span>
-              <p className="footer-value">
+              <p className="footer-value footer-socials">
                 <a
                   className="footer-follow"
                   href={instagram.href}
@@ -375,6 +402,28 @@ export default function Layout({
                   <InstagramIcon />
                   <span>{instagram.handle}</span>
                 </a>
+                {linkedinHref ? (
+                  <a
+                    className="footer-follow"
+                    href={linkedinHref}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <LinkedInIcon />
+                    <span>LinkedIn</span>
+                  </a>
+                ) : null}
+                {facebookHref ? (
+                  <a
+                    className="footer-follow"
+                    href={facebookHref}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    <FacebookIcon />
+                    <span>Facebook</span>
+                  </a>
+                ) : null}
               </p>
             </div>
           </div>

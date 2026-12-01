@@ -18,7 +18,8 @@
   .admin-app,
   .admin-login-shell,
   .admin-loading {
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: 'DM Sans', Arial, Helvetica, sans-serif;
+    -webkit-font-smoothing: antialiased;
     color: var(--admin-text);
   }
   
@@ -61,14 +62,14 @@
     align-items: center;
     gap: 7px;
     color: var(--admin-dark);
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-size: 32px;
     text-decoration: none;
     letter-spacing: -2px;
   }
   
   .admin-brand span {
-    font-family: Arial, sans-serif;
+    font-family: 'DM Sans', Arial, sans-serif;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 3px;
@@ -88,7 +89,7 @@
   
   .admin-login-card h1 {
     margin: 14px 0;
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-size: 42px;
     font-weight: 400;
   }
@@ -215,13 +216,13 @@
     width: 245px;
     flex-direction: column;
     padding: 28px 16px 18px;
-    background: #1f1f1f;
-    color: #f4f4f4;
-    border-right: 1px solid #2e2e2e;
+    background: #f7f7f5;
+    color: #1f1f1f;
+    border-right: 1px solid #e8e8e8;
   }
 
   .admin-sidebar .admin-brand {
-    color: #fff;
+    color: #1f1f1f;
     margin: 0 0 55px 8px;
   }
 
@@ -234,12 +235,12 @@
   .admin-sidebar .admin-login-logo img {
     width: 148px;
     max-width: 100%;
-    filter: brightness(0) invert(1);
+    filter: none;
   }
 
   .admin-side-label {
     margin: 0 0 12px 10px;
-    color: #c8c8c8;
+    color: #707070;
     font-size: 10px;
     font-weight: 700;
     letter-spacing: 2px;
@@ -259,9 +260,9 @@
     gap: 12px;
     padding: 12px;
     border: 0;
-    border-radius: 4px;
+    border-radius: 8px;
     background: transparent;
-    color: #f0f0f0;
+    color: #3c4043;
     cursor: pointer;
     text-align: left;
     font-size: 13px;
@@ -270,14 +271,14 @@
   }
 
   .admin-sidebar nav button:hover {
-    background: #333333;
-    color: #ffffff;
+    background: #ecece8;
+    color: #1f1f1f;
   }
 
   .admin-sidebar nav button.active {
-    background: #3a3a3a;
-    color: #ffffff;
-    box-shadow: inset 3px 0 #ffffff;
+    background: #ffffff;
+    color: #1f1f1f;
+    box-shadow: inset 3px 0 #1f1f1f;
   }
 
   .admin-sidebar nav button span {
@@ -288,7 +289,7 @@
 
   .admin-sidebar nav button small {
     margin-left: auto;
-    color: #d0d0d0;
+    color: #707070;
   }
 
   .admin-sidebar-bottom {
@@ -297,7 +298,7 @@
     gap: 11px;
     margin-top: auto;
     padding-top: 18px;
-    border-top: 1px solid #3d3d3d;
+    border-top: 1px solid #e8e8e8;
   }
 
   .admin-user-avatar {
@@ -307,8 +308,8 @@
     flex-shrink: 0;
     place-items: center;
     border-radius: 50%;
-    background: #3a3a3a;
-    color: #ffffff;
+    background: #e8e8e8;
+    color: #1f1f1f;
     font-size: 13px;
     font-weight: 700;
   }
@@ -319,13 +320,13 @@
   }
 
   .admin-sidebar-bottom strong {
-    color: #ffffff;
+    color: #1f1f1f;
     font-size: 12px;
   }
 
   .admin-sidebar-bottom small {
     margin-top: 4px;
-    color: #c8c8c8;
+    color: #707070;
     font-size: 10px;
   }
 
@@ -334,7 +335,7 @@
     margin-left: auto;
     border: 0;
     background: transparent;
-    color: #ffffff;
+    color: #1f1f1f;
     cursor: pointer;
     font-size: 12px;
     font-weight: 600;
@@ -342,7 +343,7 @@
   }
 
   .admin-logout-button:hover {
-    color: #d8d8d8;
+    color: #707070;
   }
   
   .admin-main {
@@ -377,7 +378,7 @@
   }
   
   .admin-top-title {
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-size: 19px;
   }
   
@@ -448,7 +449,7 @@
   
   .admin-page-intro h1 {
     margin: 0;
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-size: clamp(30px, 4vw, 43px);
     font-weight: 400;
     letter-spacing: -.8px;
@@ -488,7 +489,7 @@
   
   .admin-stats article strong {
     margin: 14px 0 8px;
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-size: 36px;
     font-weight: 400;
   }
@@ -514,7 +515,7 @@
   .admin-panel h2,
   .admin-panel h3 {
     margin: 0 0 10px;
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-weight: 400;
   }
   
@@ -739,7 +740,7 @@
   
   .admin-content-input {
     min-height: 360px;
-    font-family: Georgia, serif !important;
+    font-family: 'Manrope', Arial, sans-serif !important;
     font-size: 15px !important;
   }
   
@@ -1073,7 +1074,7 @@
 
   .admin-mail-heading h2 {
     margin: 0 0 6px;
-    font-family: Georgia, serif;
+    font-family: 'Manrope', Arial, sans-serif;
     font-size: 22px;
     font-weight: 400;
   }
@@ -1423,8 +1424,8 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    background: #666666;
-    color: #fff;
+    background: #e8e8e8;
+    color: #1f1f1f;
     overflow: hidden;
   }
 .admin-media-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:16px; margin-top:26px; }
@@ -1501,7 +1502,7 @@
   gap: 14px;
 }
 .admin-builder-section h2 {
-  font-family: Georgia, serif;
+  font-family: 'Manrope', Arial, sans-serif;
   font-weight: 400;
 }
 .admin-tabs {
