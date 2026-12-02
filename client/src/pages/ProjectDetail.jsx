@@ -1,6 +1,5 @@
 
 import { useEffect, useState } from 'react'
-import ContactSection from '../components/ContactSection.jsx'
 import { ArrowIcon } from '../components/Icons.jsx'
 import { mapPublicProject } from '../lib/projects.js'
 import { useRouter } from '../lib/router.jsx'
@@ -23,7 +22,6 @@ export default function ProjectDetail() {
 
   const [cmsProjects, setCmsProjects] = useState(null)
   const [projectsLoading, setProjectsLoading] = useState(true)
-  const [siteSettings, setSiteSettings] = useState({})
 
   useEffect(() => {
     let isMounted = true
@@ -43,13 +41,6 @@ export default function ProjectDetail() {
       .finally(() => {
         if (isMounted) setProjectsLoading(false)
       })
-
-    fetch('/api/settings', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (isMounted && data) setSiteSettings(data)
-      })
-      .catch(() => {})
 
     return () => {
       isMounted = false
@@ -118,12 +109,6 @@ export default function ProjectDetail() {
     navigate('/#projects')
   }
 
-  function showProjectContact() {
-    const section = document.getElementById('project-contact')
-    if (!section) return
-    section.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
   return (
     <main className="project-detail">
       <section className="section project-detail-main">
@@ -167,7 +152,11 @@ export default function ProjectDetail() {
           ) : null}
 
           <div className="project-detail-end">
-            <button className="button" type="button" onClick={showProjectContact}>
+            <button
+              className="button"
+              type="button"
+              onClick={() => navigate('/#contact')}
+            >
               Enquire about this project
               <span className="button-arrow" aria-hidden="true">
                 <ArrowIcon />
@@ -176,18 +165,6 @@ export default function ProjectDetail() {
           </div>
         </div>
       </section>
-
-      <ContactSection
-        id="project-contact"
-        siteSettings={siteSettings}
-        formType="Project enquiry"
-        heading="Let’s talk about this project."
-        lede={`Have a question about ${project.title}, or want to explore it further? Tell us a little about it — the note will come through with this project attached.`}
-        topicValue="Project enquiry"
-        extras={
-          <input type="hidden" name="project" value={project.title} />
-        }
-      />
     </main>
   )
 }
