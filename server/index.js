@@ -5,7 +5,7 @@ import cors from 'cors'
 import path from 'path'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
-import prisma, { ensureSchemaCompat } from './lib/prisma.js'
+import prisma, { ensureSchemaCompat, listProjects } from './lib/prisma.js'
 import {
   passwordRecord,
   verifyPassword,
@@ -796,11 +796,7 @@ app.put('/api/admin/settings', requireAdmin, requireCsrf, async (req, res, next)
 
 app.get('/api/projects', async (_req, res, next) => {
   try {
-    const projects = await prisma.project.findMany({
-      where: { status: { not: 'draft' } },
-      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }]
-    })
-    res.json(projects)
+    res.json(await listProjects({ publishedOnly: true }))
   } catch (error) {
     next(error)
   }
@@ -808,12 +804,9 @@ app.get('/api/projects', async (_req, res, next) => {
 
 app.get('/api/admin/projects', requireAdmin, async (_req, res, next) => {
   try {
-    res.json(
-      await prisma.project.findMany({
-        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }]
-      })
-    )
+    res.json(await listProjects())
   } catch (error) {
+    console.error('GET /api/admin/projects failed:', error)
     next(error)
   }
 })

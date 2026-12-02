@@ -338,7 +338,22 @@ const [selectedFormId, setSelectedFormId] = useState('')
 
     const settingsData = pick(0, {})
     const enquiryData = pick(1, [])
-    const projectData = pick(2, [])
+    let projectData = pick(2, [])
+    if (!Array.isArray(projectData)) {
+      projectData = Array.isArray(projectData?.projects)
+        ? projectData.projects
+        : []
+    }
+    if (!projectData.length) {
+      try {
+        const published = await api('/projects')
+        if (Array.isArray(published) && published.length) {
+          projectData = published
+        }
+      } catch {
+        // Public catalogue unavailable; keep the empty admin list.
+      }
+    }
     const menuData = pick(3, { header: [], footer: [] })
     const formData = pick(4, [])
     const profileData = pick(5, {})
