@@ -128,8 +128,6 @@ export default function ProjectDetail() {
             <div
               className={`project-gallery${
                 images.length === 1 ? ' project-gallery--single' : ''
-              }${
-                project.status === 'completed' ? ' project-gallery--render' : ''
               }`}
               aria-label="Project images"
             >
