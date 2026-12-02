@@ -22,7 +22,7 @@ import {
   testSmtpConnection,
   pickEnquiryTemplateId
 } from './lib/email.js'
-import { saveUpload, listMedia, deleteMedia } from './lib/upload.js'
+import { saveUpload, listMedia, deleteMedia, readMediaFile } from './lib/upload.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -1120,6 +1120,7 @@ app.get('/api/admin/media', requireAdmin, async (_req, res, next) => {
   try {
     res.json(await listMedia(UPLOAD_DIR))
   } catch (error) {
+    console.error('GET /api/admin/media failed:', error)
     next(error)
   }
 })
@@ -1134,12 +1135,11 @@ app.delete('/api/admin/media/:id', requireAdmin, requireCsrf, async (req, res, n
 
 app.get('/api/media/:id', async (req, res, next) => {
   try {
-    const asset = await prisma.mediaAsset.findUnique({ where: { id: req.params.id } })
-    if (!asset?.dataBase64) return res.status(404).json({ message: 'Media not found.' })
-    const buffer = Buffer.from(asset.dataBase64, 'base64')
-    res.setHeader('Content-Type', asset.mimeType)
+    const file = await readMediaFile(req.params.id, UPLOAD_DIR)
+    if (!file) return res.status(404).json({ message: 'Media not found.' })
+    res.setHeader('Content-Type', file.mimeType)
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
-    res.send(buffer)
+    res.send(file.buffer)
   } catch (error) {
     next(error)
   }

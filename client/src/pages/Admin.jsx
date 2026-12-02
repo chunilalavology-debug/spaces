@@ -426,7 +426,9 @@ const [selectedFormId, setSelectedFormId] = useState('')
       applySessionPayload(profileData)
     }
 
-    setMedia(Array.isArray(mediaData) ? mediaData : [])
+    let nextMedia = Array.isArray(mediaData) ? mediaData : []
+    if (!Array.isArray(nextMedia)) nextMedia = []
+    setMedia(nextMedia)
     setSmtp({ ...defaultSmtp, ...(smtpData && typeof smtpData === 'object' ? smtpData : {}) })
     setSmtpPassword('')
 
@@ -939,15 +941,33 @@ async function saveForms(event) {
         if (target === 'avatar') setProfile(v => ({ ...v, avatar: uploaded.url }))
         if (target === 'projectCoverImage') setProjectEditor(v => ({ ...v, coverImage: uploaded.url }))
         if (target === 'projectGallery') setProjectEditor(v => ({ ...v, gallery: [...(Array.isArray(v.gallery) ? v.gallery : []), uploaded.url] }))
-        setMedia((v) => [
-          {
-            id: uploaded.id || uploaded.filename,
-            filename: uploaded.filename,
-            name: uploaded.filename,
-            url: uploaded.url
-          },
-          ...v
-        ])
+        try {
+          const latest = await api('/admin/media')
+          if (Array.isArray(latest)) setMedia(latest)
+          else {
+            setMedia((v) => [
+              {
+                id: uploaded.id || uploaded.filename,
+                filename: uploaded.filename,
+                name: uploaded.filename,
+                url: uploaded.url,
+                storage: uploaded.storage
+              },
+              ...v
+            ])
+          }
+        } catch {
+          setMedia((v) => [
+            {
+              id: uploaded.id || uploaded.filename,
+              filename: uploaded.filename,
+              name: uploaded.filename,
+              url: uploaded.url,
+              storage: uploaded.storage
+            },
+            ...v
+          ])
+        }
         setNotice('Image uploaded.')
       } catch (e) { setError(e.message) }
     }
@@ -1339,7 +1359,7 @@ async function saveForms(event) {
             </div>
           )}
 
-          {!!loadWarnings.length && section === 'overview' && (
+          {!!loadWarnings.length && (section === 'overview' || section === 'media') && (
             <div className="admin-alert admin-alert-soft">
               Some dashboard data could not be loaded: {loadWarnings.join(' · ')}
             </div>
@@ -2230,14 +2250,18 @@ async function saveForms(event) {
                       >
                         Copy URL
                       </button>
-                      <button
-                        type="button"
-                        className="admin-action-btn admin-action-btn--danger"
-                        onClick={() => deleteMediaItem(item)}
-                      >
-                        <Trash2 size={14} strokeWidth={2} />
-                        Delete
-                      </button>
+                      {item.storage === 'site' ? (
+                        <span className="admin-media-tag">Website image</span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="admin-action-btn admin-action-btn--danger"
+                          onClick={() => deleteMediaItem(item)}
+                        >
+                          <Trash2 size={14} strokeWidth={2} />
+                          Delete
+                        </button>
+                      )}
                     </div>
                   </div>
                 ))}
