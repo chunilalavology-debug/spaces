@@ -580,6 +580,10 @@
     }
     .page-back:hover { color: var(--ink); }
     .project-detail { padding: 0; }
+    .project-detail .container {
+      max-width: none;
+      width: 100%;
+    }
     .project-detail-main {
       padding-top: clamp(120px, 14vw, 160px);
       padding-bottom: clamp(72px, 8vw, 110px);
