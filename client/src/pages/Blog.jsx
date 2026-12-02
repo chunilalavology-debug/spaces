@@ -16,7 +16,7 @@ export default function Blog() {
     setBlog(null)
     setError(false)
 
-    fetch(`/api/blogs/${encodeURIComponent(slug)}`)
+    fetch(`/api/blogs/${encodeURIComponent(slug)}`, { cache: 'no-store' })
       .then((response) => {
         if (!response.ok) {
           throw new Error('Article not found')

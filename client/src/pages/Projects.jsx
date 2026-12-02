@@ -17,7 +17,7 @@ export default function Projects() {
   const { path } = useRouter()
   const [filter, setFilter] = useState('all')
   const [cmsProjects, setCmsProjects] = useState(null)
-  useEffect(() => { fetch('/api/projects').then(r => r.ok ? r.json() : []).then(rows => { if (Array.isArray(rows)) setCmsProjects(rows.map(p => ({...p, image:p.coverImage || p.image, alt:p.title, label:p.statusLabel || p.status || 'Project'}))) }).catch(() => {}) }, [])
+  useEffect(() => { fetch('/api/projects', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(rows => { if (Array.isArray(rows)) setCmsProjects(rows.map(p => ({...p, image:p.coverImage || p.image, alt:p.title, label:p.statusLabel || p.status || 'Project'}))) }).catch(() => {}) }, [])
 
   useReveal(path)
 

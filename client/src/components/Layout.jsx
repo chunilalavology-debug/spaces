@@ -176,14 +176,14 @@ export default function Layout({
   const [homeSection, setHomeSection] = useState('home')
 
   useEffect(() => {
-    fetch('/api/menus')
+    fetch('/api/menus', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.header?.length) setNavItems(withoutJournal(data.header))
       })
       .catch(() => {})
 
-    fetch('/api/settings')
+    fetch('/api/settings', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) {

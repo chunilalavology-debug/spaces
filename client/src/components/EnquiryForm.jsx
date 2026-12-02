@@ -63,7 +63,7 @@ export default function EnquiryForm({
         ? 'partner'
         : 'contact'
 
-    fetch('/api/forms')
+    fetch('/api/forms', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then((list) => {
         const found = Array.isArray(list)

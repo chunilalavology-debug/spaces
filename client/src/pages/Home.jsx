@@ -31,7 +31,7 @@ export default function Home() {
   const [siteSettings, setSiteSettings] = useState({})
 
   useEffect(() => {
-    fetch('/api/projects')
+    fetch('/api/projects', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
         if (Array.isArray(rows)) {
@@ -50,7 +50,7 @@ export default function Home() {
       .catch(() => setCmsProjects([]))
       .finally(() => setProjectsLoading(false))
 
-    fetch('/api/settings')
+    fetch('/api/settings', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
         if (data) {

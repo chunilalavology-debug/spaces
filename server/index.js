@@ -80,7 +80,12 @@ app.use(
 
 app.use(express.json({ limit: '15mb' }))
 
-app.use('/api', async (_req, _res, next) => {
+app.use('/api', async (req, res, next) => {
+  if (!req.path.startsWith('/media/')) {
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
+    res.setHeader('Pragma', 'no-cache')
+    res.setHeader('Expires', '0')
+  }
   try {
     await ensureSchemaCompat()
     next()
@@ -1467,9 +1472,20 @@ app.post('/api/enquiries', async (req, res, next) => {
 })
 
 app.use('/uploads', express.static(UPLOAD_DIR))
-app.use(express.static(CLIENT_DIST))
+app.use(
+  express.static(CLIENT_DIST, {
+    setHeaders(res, filePath) {
+      if (filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      }
+    }
+  })
+)
 
 app.get(/.*/, (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
   res.sendFile(path.join(CLIENT_DIST, 'index.html'), (error) => {
     if (error) next(error)
   })

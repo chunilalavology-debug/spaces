@@ -24,7 +24,7 @@ export default function ProjectDetail() {
   useEffect(() => {
     let isMounted = true
 
-    fetch('/api/projects')
+    fetch('/api/projects', { cache: 'no-store' })
       .then((response) => (response.ok ? response.json() : []))
       .then((rows) => {
         if (isMounted) {

@@ -99,6 +99,7 @@ async function api(url, options = {}) {
 
   const response = await fetch(`/api${url}`, {
     credentials: 'include',
+    cache: 'no-store',
     ...options,
     headers
   })

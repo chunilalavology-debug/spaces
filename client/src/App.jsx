@@ -34,7 +34,7 @@ function AppRoutes() {
   })
 
   useEffect(() => {
-    fetch('/api/settings')
+    fetch('/api/settings', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.maintenanceMode) {
