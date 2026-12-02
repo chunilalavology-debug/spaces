@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import AboutStage from '../components/AboutStage.jsx'
 import ContactSection from '../components/ContactSection.jsx'
+import EnquiryForm from '../components/EnquiryForm.jsx'
 import { ArrowIcon, DownArrowIcon } from '../components/Icons.jsx'
 import { ABOUT_NOTES, ABOUT_VALUES } from '../lib/aboutContent.js'
 import {
