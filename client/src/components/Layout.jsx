@@ -105,10 +105,20 @@ function withoutJournal(items) {
         url.endsWith('#approach')
       )
     })
-    .map((item) => ({
-      ...item,
-      children: withoutJournal(item.children)
-    }))
+    .map((item) => {
+      const label = String(item.label || '').toLowerCase()
+      const url = String(item.url || item.to || '')
+      const isContact =
+        label === 'contact' ||
+        url === '/contact' ||
+        url.endsWith('/contact')
+
+      return {
+        ...item,
+        url: isContact ? '/#contact' : item.url || item.to,
+        children: withoutJournal(item.children)
+      }
+    })
 }
 
 const SECTION_FROM_PATH = {
@@ -173,7 +183,7 @@ export default function Layout({
     logoUrl: '/assets/logo.png',
     siteName: '46Spaces'
   })
-  const [homeSection, setHomeSection] = useState('home')
+  const [homeSection, setHomeSection] = useState(hash || 'home')
 
   useEffect(() => {
     fetch('/api/menus', { cache: 'no-store' })
@@ -205,7 +215,7 @@ export default function Layout({
   const year = new Date().getFullYear()
   const currentPath = (path || '/').split('?')[0].split('#')[0] || '/'
   const onHome = currentPath === '/'
-  const resolvedHomeSection = hash || homeSection || 'home'
+  const resolvedHomeSection = homeSection || hash || 'home'
 
   useEffect(() => {
     if (!onHome) return undefined

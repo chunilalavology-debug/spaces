@@ -47,7 +47,8 @@ export default function EnquiryForm({
   fields,
   submitLabel,
   className,
-  extraNote
+  extraNote,
+  extras
 }) {
   const [status, setStatus] = useState('')
   const [error, setError] = useState(false)
@@ -144,6 +145,7 @@ export default function EnquiryForm({
       onChange={clearFeedback}
       noValidate
     >
+      {extras}
       {schema
         ? schema.fields.map((field, index) => (
             <label

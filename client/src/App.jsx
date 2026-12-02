@@ -27,11 +27,15 @@ const ROUTES = {
 }
 
 function AppRoutes() {
-  const { path } = useRouter()
+  const { path, navigate } = useRouter()
   const [maintenance, setMaintenance] = useState({
     active: false,
     message: ''
   })
+
+  useEffect(() => {
+    if (path === '/contact') navigate('/#contact')
+  }, [path, navigate])
 
   useEffect(() => {
     fetch('/api/settings', { cache: 'no-store' })

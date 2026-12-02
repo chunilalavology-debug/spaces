@@ -1,5 +1,7 @@
 
 import { useEffect, useState } from 'react'
+import ContactSection from '../components/ContactSection.jsx'
+import { ArrowIcon } from '../components/Icons.jsx'
 import { useRouter } from '../lib/router.jsx'
 import { PROJECTS } from './projectData.js'
 
@@ -20,6 +22,7 @@ export default function ProjectDetail() {
   const slug = path.split('/')[2]
 
   const [cmsProjects, setCmsProjects] = useState(null)
+  const [siteSettings, setSiteSettings] = useState({})
 
   useEffect(() => {
     let isMounted = true
@@ -36,6 +39,13 @@ export default function ProjectDetail() {
           setCmsProjects([])
         }
       })
+
+    fetch('/api/settings', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (isMounted && data) setSiteSettings(data)
+      })
+      .catch(() => {})
 
     return () => {
       isMounted = false
@@ -105,51 +115,76 @@ export default function ProjectDetail() {
     navigate('/#projects')
   }
 
+  function showProjectContact() {
+    const section = document.getElementById('project-contact')
+    if (!section) return
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   return (
     <main className="project-detail">
-      <div className="project-detail-inner">
-        <button className="page-back" type="button" onClick={goBack}>
-          ← Back
-        </button>
-
-        <header className="project-detail-header">
-          <h1>{project.title}</h1>
-          {project.location ? (
-            <p className="project-detail-location">{project.location}</p>
-          ) : null}
-        </header>
-
-        {images.length > 0 && (
-          <div
-            className={`project-gallery${
-              project.status === 'completed' ? ' project-gallery--render' : ''
-            }`}
-            aria-label="Project images"
-          >
-            {images.map((src) => (
-              <img key={src} src={src} alt={project.alt || project.title} />
-            ))}
-          </div>
-        )}
-
-        {summary ? <p className="project-detail-summary">{summary}</p> : null}
-        {description && description !== summary ? (
-          <p className="project-detail-description">{description}</p>
-        ) : null}
-        {website ? (
-          <p className="project-detail-website">
-            <a href={website} target="_blank" rel="noreferrer">
-              {String(project.websiteUrl).replace(/^https?:\/\//i, '')}
-            </a>
-          </p>
-        ) : null}
-
-        <div className="project-detail-end">
-          <button className="page-back" type="button" onClick={() => navigate('/contact')}>
-            Contact about this project
+      <section className="section project-detail-main">
+        <div className="container">
+          <button className="page-back" type="button" onClick={goBack}>
+            ← Back
           </button>
+
+          <header className="project-detail-header">
+            <h1>{project.title}</h1>
+            {project.location ? (
+              <p className="project-detail-location">{project.location}</p>
+            ) : null}
+          </header>
+
+          {images.length > 0 && (
+            <div
+              className={`project-gallery${
+                images.length === 1 ? ' project-gallery--single' : ''
+              }${
+                project.status === 'completed' ? ' project-gallery--render' : ''
+              }`}
+              aria-label="Project images"
+            >
+              {images.map((src) => (
+                <img key={src} src={src} alt={project.alt || project.title} />
+              ))}
+            </div>
+          )}
+
+          {summary ? <p className="project-detail-summary">{summary}</p> : null}
+          {description && description !== summary ? (
+            <p className="project-detail-description">{description}</p>
+          ) : null}
+          {website ? (
+            <p className="project-detail-website">
+              <a href={website} target="_blank" rel="noreferrer">
+                {String(project.websiteUrl).replace(/^https?:\/\//i, '')}
+              </a>
+            </p>
+          ) : null}
+
+          <div className="project-detail-end">
+            <button className="button" type="button" onClick={showProjectContact}>
+              Enquire about this project
+              <span className="button-arrow" aria-hidden="true">
+                <ArrowIcon />
+              </span>
+            </button>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <ContactSection
+        id="project-contact"
+        siteSettings={siteSettings}
+        formType="Project enquiry"
+        heading="Let’s talk about this project."
+        lede={`Have a question about ${project.title}, or want to explore it further? Tell us a little about it — the note will come through with this project attached.`}
+        topicValue="Project enquiry"
+        extras={
+          <input type="hidden" name="project" value={project.title} />
+        }
+      />
     </main>
   )
 }

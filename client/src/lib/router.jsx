@@ -49,13 +49,19 @@ export function Router({ children }) {
     }
 
     const onHashChange = () => setHash(currentHash())
+    const onHomeSection = (event) => {
+      const id = event.detail || 'home'
+      setHash(id === 'home' ? '' : id)
+    }
 
     window.addEventListener('popstate', onPop)
     window.addEventListener('hashchange', onHashChange)
+    window.addEventListener('homesection', onHomeSection)
 
     return () => {
       window.removeEventListener('popstate', onPop)
       window.removeEventListener('hashchange', onHashChange)
+      window.removeEventListener('homesection', onHomeSection)
     }
   }, [])
 
@@ -79,6 +85,10 @@ export function Router({ children }) {
 
     setPath(nextPath)
     setHash(hashPart)
+
+    if (nextPath === '/') {
+      lockHomeSection(hashPart || 'home')
+    }
 
     window.requestAnimationFrame(() => {
       if (hashPart) {
@@ -110,12 +120,47 @@ export function Router({ children }) {
   )
 }
 
+let lastHomeSection = ''
+let pendingHomeSection = ''
+let pendingUntil = 0
+
+export function lockHomeSection(sectionId, ms = 1200) {
+  pendingHomeSection = sectionId || 'home'
+  pendingUntil = Date.now() + ms
+  lastHomeSection = ''
+  syncHomeSection(pendingHomeSection)
+}
+
+export function resolveActiveHomeSection(scrolledId) {
+  if (Date.now() < pendingUntil && pendingHomeSection) {
+    const targetId =
+      pendingHomeSection === 'home' ? 'home' : pendingHomeSection
+    const el = document.getElementById(targetId)
+    if (el) {
+      const header = document.querySelector('.site-header')
+      const marker =
+        (header ? header.getBoundingClientRect().height : 80) + 12
+      const top = el.getBoundingClientRect().top
+      if (top > marker + 40) return pendingHomeSection
+    }
+    pendingHomeSection = ''
+    pendingUntil = 0
+  }
+  return scrolledId
+}
+
 export function syncHomeSection(sectionId) {
   const id = sectionId || 'home'
   const hash = id === 'home' ? '' : id
   const next = hash ? `/#${hash}` : '/'
 
-  if ((window.location.pathname.replace(/\/$/, '') || '/') !== '/') return
+  if ((window.location.pathname.replace(/\/$/, '') || '/') !== '/') {
+    lastHomeSection = ''
+    return
+  }
+  if (lastHomeSection === id) return
+
+  lastHomeSection = id
 
   if (`${window.location.pathname}${window.location.hash}` !== next) {
     window.history.replaceState({}, '', next)

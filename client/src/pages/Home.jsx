@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import AboutStage from '../components/AboutStage.jsx'
-import EnquiryForm from '../components/EnquiryForm.jsx'
-import { ArrowIcon, DownArrowIcon } from '../components/Icons.jsx'
+import ContactSection from '../components/ContactSection.jsx'
+import { DownArrowIcon } from '../components/Icons.jsx'
 import { ABOUT_NOTES, ABOUT_VALUES } from '../lib/aboutContent.js'
 import {
   Link,
+  resolveActiveHomeSection,
   syncHomeSection,
   useRouter
 } from '../lib/router.jsx'
@@ -161,18 +162,6 @@ export default function Home() {
           })
       }
 
-      gsap.utils.toArray('[data-section]').forEach((section) => {
-        ScrollTrigger.create({
-          trigger: section,
-          start: 'top 48%',
-          end: 'bottom 48%',
-          onToggle: (self) => {
-            if (self.isActive) {
-              syncHomeSection(section.dataset.section)
-            }
-          }
-        })
-      })
     })
 
     const refresh = () => ScrollTrigger.refresh()
@@ -182,6 +171,56 @@ export default function Home() {
     return () => {
       window.removeEventListener('load', refresh)
       ctx.revert()
+    }
+  }, [])
+
+  useEffect(() => {
+    let ticking = false
+
+    function pickSection() {
+      const sections = [
+        ...document.querySelectorAll('.home-page [data-section]')
+      ]
+      if (!sections.length) return
+
+      const header = document.querySelector('.site-header')
+      const marker =
+        (header ? header.getBoundingClientRect().height : 80) + 12
+      let current = sections[0]?.dataset.section || 'home'
+
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= marker) {
+          current = section.dataset.section || current
+        }
+      }
+
+      const scrolledToBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 4
+      if (scrolledToBottom) {
+        current =
+          sections[sections.length - 1]?.dataset.section || current
+      }
+
+      syncHomeSection(resolveActiveHomeSection(current))
+    }
+
+    function onScroll() {
+      if (ticking) return
+      ticking = true
+      window.requestAnimationFrame(() => {
+        ticking = false
+        pickSection()
+      })
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    pickSection()
+
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
     }
   }, [])
 
@@ -712,128 +751,7 @@ export default function Home() {
           </div>
         </section>
 
-        <section
-          className="section contact-section"
-          id="contact"
-          data-section="contact"
-        >
-          <div className="container contact-grid">
-            <div className="reveal">
-              <p className="eyebrow">Get in touch</p>
-
-              <h2 className="section-heading">
-                Every good thing starts somewhere.
-              </h2>
-
-              <p
-                className="body-copy"
-                style={{ maxWidth: 400, marginTop: 22 }}
-              >
-                Have a property, a question or an idea worth exploring? Tell
-                us a little about it. We’d be glad to hear from you.
-              </p>
-
-              <div className="contact-info">
-                <div>
-                  <span className="contact-label">Email</span>
-
-                  <a
-                    className="contact-value"
-                    href={`mailto:${
-                      siteSettings.contactEmail || 'hello@46spaces.com'
-                    }`}
-                  >
-                    {siteSettings.contactEmail || 'hello@46spaces.com'}
-                  </a>
-                </div>
-
-                <div>
-                  <span className="contact-label">Phone</span>
-
-                  <a
-                    className="contact-value"
-                    href={`tel:${
-                      siteSettings.contactPhone || '+91 00000 00000'
-                    }`}
-                  >
-                    {siteSettings.contactPhone || '+91 00000 00000'}
-                  </a>
-                </div>
-
-                <div>
-                  <span className="contact-label">Office</span>
-
-                  <span className="text-muted">
-                    {siteSettings.address || 'Address to be added'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <EnquiryForm
-              type="General contact"
-              className="contact-form reveal"
-              submitLabel="Send enquiry"
-              extraNote={
-                <p className="privacy-note">
-                  Your information will only be used to respond to your
-                  enquiry.
-                </p>
-              }
-              fields={(
-                <>
-                  <input
-                    className="field"
-                    name="name"
-                    placeholder="Your name"
-                    autoComplete="name"
-                    required
-                  />
-
-                  <input
-                    className="field"
-                    name="email"
-                    type="email"
-                    placeholder="Email address"
-                    autoComplete="email"
-                    required
-                  />
-
-                  <input
-                    className="field"
-                    name="phone"
-                    type="tel"
-                    placeholder="Phone number (optional)"
-                    autoComplete="tel"
-                  />
-
-                  <select
-                    className="field"
-                    name="topic"
-                    aria-label="Enquiry type"
-                    defaultValue=""
-                  >
-                    <option value="">
-                      What would you like to discuss?
-                    </option>
-                    <option>Land opportunity</option>
-                    <option>Project enquiry</option>
-                    <option>Channel partnership</option>
-                    <option>Careers</option>
-                    <option>General enquiry</option>
-                  </select>
-
-                  <textarea
-                    className="field"
-                    name="message"
-                    placeholder="Your message"
-                    required
-                  />
-                </>
-              )}
-            />
-          </div>
-        </section>
+        <ContactSection siteSettings={siteSettings} />
       </main>
     </>
   )
