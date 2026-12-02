@@ -819,11 +819,84 @@
   .admin-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 15px;
+    gap: 0 18px;
   }
   
   .admin-form-grid label {
     min-width: 0;
+  }
+
+  .admin-panel label,
+  .admin-project-editor label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 18px;
+    color: #555555;
+    font-family: 'DM Sans', Arial, Helvetica, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.4;
+    text-transform: none;
+  }
+
+  .admin-panel label > span,
+  .admin-project-editor label > span {
+    font-size: 12px;
+    font-weight: 600;
+    color: #555555;
+  }
+
+  .admin-project-editor input:not([type="checkbox"]),
+  .admin-project-editor textarea,
+  .admin-project-editor select {
+    font-family: 'DM Sans', Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
+  }
+
+  .admin-project-editor input[type="file"] {
+    padding: 10px 12px;
+    font-size: 13px;
+  }
+
+  .admin-form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid var(--admin-border);
+  }
+
+  .admin-form-actions .admin-primary,
+  .admin-form-actions .admin-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 148px;
+    min-height: 44px;
+    padding: 12px 22px;
+    border-radius: 8px;
+    font-family: 'DM Sans', Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .admin-form-actions .admin-primary {
+    background: #1f1f1f;
+    color: #ffffff;
+    border: 1px solid #1f1f1f;
+  }
+
+  .admin-form-actions .admin-secondary {
+    background: #ffffff;
+    color: #1f1f1f;
+    border: 1px solid #d6d6d6;
   }
   
   .admin-settings-grid > .admin-panel > label:first-of-type {

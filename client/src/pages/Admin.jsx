@@ -1704,29 +1704,189 @@ async function saveForms(event) {
           {section === 'projects' && (
             <>
               <div className="admin-page-intro"><div><p className="admin-eyebrow">PORTFOLIO</p><h1>Projects</h1><p className="admin-muted">Create and maintain the projects displayed on the website.</p></div><button className="admin-primary" onClick={() => setProjectEditor({ title:'', slug:'', category:'Residential', location:'', summary:'', description:'', coverImage:'', gallery:[], websiteUrl:'', status:'launching', featured:false })}>＋ Add project</button></div>
-              {projectEditor ? <form className="admin-panel" onSubmit={saveProject}>
-                <div className="admin-form-grid">
-                  {['title','slug','category','location','coverImage'].map(key => <label key={key}>{key}<input value={projectEditor[key] || ''} onChange={e => setProjectEditor(v => ({...v,[key]:e.target.value}))} required={key==='title'} /></label>)}
-                  <label>Website<input value={projectEditor.websiteUrl || ''} onChange={e => setProjectEditor(v => ({ ...v, websiteUrl: e.target.value }))} placeholder="https://" /></label>
-                  <label>Upload cover image<input type="file" accept="image/*" onChange={e => uploadImage(e, 'projectCoverImage')} /></label>
-                  <label>Upload more images<input type="file" accept="image/*" multiple onChange={e => Array.from(e.target.files || []).forEach(file => uploadImage({ target: { files: [file] } }, 'projectGallery'))} /></label>
-                  <label>Status<select value={projectEditor.status || 'published'} onChange={e => setProjectEditor(v => ({...v,status:e.target.value}))}><option value="launching">Launching soon</option><option value="ongoing">Ongoing</option><option value="completed">Completed</option><option value="draft">Draft</option></select></label>
-                  <label>Featured<select value={String(!!projectEditor.featured)} onChange={e => setProjectEditor(v => ({...v,featured:e.target.value==='true'}))}><option value="false">No</option><option value="true">Yes</option></select></label>
-                </div>
-                {Array.isArray(projectEditor.gallery) && projectEditor.gallery.length > 0 && (
-                  <div className="admin-gallery-list">
-                    {projectEditor.gallery.map((url) => (
-                      <div key={url}>
-                        <img src={url} alt="" />
-                        <button type="button" onClick={() => setProjectEditor(v => ({ ...v, gallery: v.gallery.filter(item => item !== url) }))}>Remove</button>
-                      </div>
-                    ))}
+              {projectEditor ? (
+                <form className="admin-panel admin-project-editor" onSubmit={saveProject}>
+                  <div className="admin-form-grid">
+                    <label>
+                      <span>Project title</span>
+                      <input
+                        value={projectEditor.title || ''}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, title: e.target.value }))}
+                        required
+                      />
+                    </label>
+                    <label>
+                      <span>URL slug</span>
+                      <input
+                        value={projectEditor.slug || ''}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, slug: e.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span>Category</span>
+                      <input
+                        value={projectEditor.category || ''}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, category: e.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span>Location</span>
+                      <input
+                        value={projectEditor.location || ''}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, location: e.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span>Cover image URL</span>
+                      <input
+                        value={projectEditor.coverImage || ''}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, coverImage: e.target.value }))}
+                      />
+                    </label>
+                    <label>
+                      <span>Website</span>
+                      <input
+                        value={projectEditor.websiteUrl || ''}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, websiteUrl: e.target.value }))}
+                        placeholder="https://"
+                      />
+                    </label>
+                    <label>
+                      <span>Upload cover image</span>
+                      <input type="file" accept="image/*" onChange={(e) => uploadImage(e, 'projectCoverImage')} />
+                    </label>
+                    <label>
+                      <span>Upload more images</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={(e) =>
+                          Array.from(e.target.files || []).forEach((file) =>
+                            uploadImage({ target: { files: [file] } }, 'projectGallery')
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
+                      <span>Status</span>
+                      <select
+                        value={projectEditor.status || 'launching'}
+                        onChange={(e) => setProjectEditor((v) => ({ ...v, status: e.target.value }))}
+                      >
+                        <option value="launching">Launching soon</option>
+                        <option value="ongoing">Ongoing</option>
+                        <option value="completed">Completed</option>
+                        <option value="draft">Draft</option>
+                      </select>
+                    </label>
+                    <label>
+                      <span>Featured</span>
+                      <select
+                        value={String(!!projectEditor.featured)}
+                        onChange={(e) =>
+                          setProjectEditor((v) => ({ ...v, featured: e.target.value === 'true' }))
+                        }
+                      >
+                        <option value="false">No</option>
+                        <option value="true">Yes</option>
+                      </select>
+                    </label>
                   </div>
-                )}
-                <label>Short summary<textarea rows="3" value={projectEditor.summary || ''} onChange={e => setProjectEditor(v => ({...v,summary:e.target.value}))}/></label>
-                <label>Project description<textarea rows="7" value={projectEditor.description || ''} onChange={e => setProjectEditor(v => ({...v,description:e.target.value}))}/></label>
-                <div className="admin-row-actions"><button className="admin-primary" disabled={saving}>Save project</button><button type="button" className="admin-secondary" onClick={() => setProjectEditor(null)}>Cancel</button></div>
-              </form> : <div className="admin-panel"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>PROJECT</th><th>CATEGORY</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{projects.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.location}</small></td><td>{item.category}</td><td>{item.status}</td><td><RowActions onEdit={() => setProjectEditor({...item, gallery: Array.isArray(item.gallery) ? item.gallery : [] })} onDelete={() => deleteProject(item)} /></td></tr>)}</tbody></table>{!projects.length && <p className="admin-empty">No projects added yet. Add your first project.</p>}</div></div>}
+                  {Array.isArray(projectEditor.gallery) && projectEditor.gallery.length > 0 && (
+                    <div className="admin-gallery-list">
+                      {projectEditor.gallery.map((url) => (
+                        <div key={url}>
+                          <img src={url} alt="" />
+                          <button
+                            type="button"
+                            className="admin-action-btn admin-action-btn--danger"
+                            onClick={() =>
+                              setProjectEditor((v) => ({
+                                ...v,
+                                gallery: v.gallery.filter((item) => item !== url)
+                              }))
+                            }
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <label>
+                    <span>Short summary</span>
+                    <textarea
+                      rows="3"
+                      value={projectEditor.summary || ''}
+                      onChange={(e) => setProjectEditor((v) => ({ ...v, summary: e.target.value }))}
+                    />
+                  </label>
+                  <label>
+                    <span>Project description</span>
+                    <textarea
+                      rows="7"
+                      value={projectEditor.description || ''}
+                      onChange={(e) =>
+                        setProjectEditor((v) => ({ ...v, description: e.target.value }))
+                      }
+                    />
+                  </label>
+                  <div className="admin-form-actions">
+                    <button type="submit" className="admin-primary" disabled={saving}>
+                      {saving ? 'Saving…' : 'Save project'}
+                    </button>
+                    <button
+                      type="button"
+                      className="admin-secondary"
+                      onClick={() => setProjectEditor(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="admin-panel">
+                  <div className="admin-table-wrap">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>PROJECT</th>
+                          <th>CATEGORY</th>
+                          <th>STATUS</th>
+                          <th>ACTIONS</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {projects.map((item) => (
+                          <tr key={item.id}>
+                            <td>
+                              <strong>{item.title}</strong>
+                              <small>{item.location}</small>
+                            </td>
+                            <td>{item.category}</td>
+                            <td>{item.status}</td>
+                            <td>
+                              <RowActions
+                                onEdit={() =>
+                                  setProjectEditor({
+                                    ...item,
+                                    gallery: Array.isArray(item.gallery) ? item.gallery : []
+                                  })
+                                }
+                                onDelete={() => deleteProject(item)}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {!projects.length && (
+                      <p className="admin-empty">No projects added yet. Add your first project.</p>
+                    )}
+                  </div>
+                </div>
+              )}
             </>
           )}
 
