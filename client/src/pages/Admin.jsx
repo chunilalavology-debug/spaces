@@ -6,6 +6,7 @@ import {
   Mail,
   MailOpen,
   Phone,
+  Pencil,
   Trash2,
   Reply,
   Inbox,
@@ -114,6 +115,33 @@ async function api(url, options = {}) {
   }
 
   return data
+}
+
+function RowActions({ onEdit, onDelete }) {
+  return (
+    <div className="admin-row-actions">
+      {onEdit ? (
+        <button
+          type="button"
+          className="admin-action-btn"
+          onClick={onEdit}
+        >
+          <Pencil size={14} strokeWidth={2} />
+          Edit
+        </button>
+      ) : null}
+      {onDelete ? (
+        <button
+          type="button"
+          className="admin-action-btn admin-action-btn--danger"
+          onClick={onDelete}
+        >
+          <Trash2 size={14} strokeWidth={2} />
+          Delete
+        </button>
+      ) : null}
+    </div>
+  )
 }
 
 async function refreshCsrf() {
@@ -1410,6 +1438,7 @@ async function saveForms(event) {
                         <th>PROJECT</th>
                         <th>CATEGORY</th>
                         <th>STATUS</th>
+                        <th>ACTIONS</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1421,6 +1450,18 @@ async function saveForms(event) {
                           </td>
                           <td>{item.category}</td>
                           <td>{item.status}</td>
+                          <td>
+                            <RowActions
+                              onEdit={() => {
+                                setSection('projects')
+                                setProjectEditor({
+                                  ...item,
+                                  gallery: Array.isArray(item.gallery) ? item.gallery : []
+                                })
+                              }}
+                              onDelete={() => deleteProject(item)}
+                            />
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -1685,7 +1726,7 @@ async function saveForms(event) {
                 <label>Short summary<textarea rows="3" value={projectEditor.summary || ''} onChange={e => setProjectEditor(v => ({...v,summary:e.target.value}))}/></label>
                 <label>Project description<textarea rows="7" value={projectEditor.description || ''} onChange={e => setProjectEditor(v => ({...v,description:e.target.value}))}/></label>
                 <div className="admin-row-actions"><button className="admin-primary" disabled={saving}>Save project</button><button type="button" className="admin-secondary" onClick={() => setProjectEditor(null)}>Cancel</button></div>
-              </form> : <div className="admin-panel"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>PROJECT</th><th>CATEGORY</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{projects.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.location}</small></td><td>{item.category}</td><td>{item.status}</td><td><div className="admin-row-actions"><button onClick={() => setProjectEditor({...item, gallery: Array.isArray(item.gallery) ? item.gallery : [] })}>Edit</button><button onClick={() => deleteProject(item)}>Delete</button></div></td></tr>)}</tbody></table>{!projects.length && <p className="admin-empty">No projects added yet. Add your first project.</p>}</div></div>}
+              </form> : <div className="admin-panel"><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>PROJECT</th><th>CATEGORY</th><th>STATUS</th><th>ACTIONS</th></tr></thead><tbody>{projects.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small>{item.location}</small></td><td>{item.category}</td><td>{item.status}</td><td><RowActions onEdit={() => setProjectEditor({...item, gallery: Array.isArray(item.gallery) ? item.gallery : [] })} onDelete={() => deleteProject(item)} /></td></tr>)}</tbody></table>{!projects.length && <p className="admin-empty">No projects added yet. Add your first project.</p>}</div></div>}
             </>
           )}
 
@@ -2024,11 +2065,17 @@ async function saveForms(event) {
                     <div className="admin-row-actions">
                       <button
                         type="button"
+                        className="admin-action-btn"
                         onClick={() => navigator.clipboard?.writeText(item.url)}
                       >
                         Copy URL
                       </button>
-                      <button type="button" onClick={() => deleteMediaItem(item)}>
+                      <button
+                        type="button"
+                        className="admin-action-btn admin-action-btn--danger"
+                        onClick={() => deleteMediaItem(item)}
+                      >
+                        <Trash2 size={14} strokeWidth={2} />
                         Delete
                       </button>
                     </div>
