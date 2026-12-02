@@ -848,14 +848,17 @@ function normalizeProject(body, existing = {}) {
     location: body.location ?? existing.location ?? null,
     summary: body.summary ?? existing.summary ?? null,
     description: body.description ?? existing.description ?? null,
-    coverImage: body.coverImage ?? existing.coverImage ?? null,
+    coverImage:
+      body.coverImage !== undefined
+        ? String(body.coverImage || '').trim() || null
+        : existing.coverImage ?? null,
     gallery: normalizeGallery(body.gallery, existing.gallery),
     websiteUrl: normalizeWebsite(body.websiteUrl, existing.websiteUrl),
     status,
     statusLabel:
-      body.statusLabel ??
-      existing.statusLabel ??
-      statusLabels[status] ??
+      statusLabels[status] ||
+      body.statusLabel ||
+      existing.statusLabel ||
       status,
     featured: body.featured ?? existing.featured ?? false,
     sortOrder: Number(body.sortOrder ?? existing.sortOrder ?? 0) || 0

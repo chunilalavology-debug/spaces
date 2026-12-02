@@ -898,6 +898,34 @@
     color: #1f1f1f;
     border: 1px solid #d6d6d6;
   }
+
+  .admin-cover-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    grid-column: 1 / -1;
+    margin-top: 18px;
+    color: #555555;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .admin-cover-preview img {
+    width: 100%;
+    max-width: 420px;
+    max-height: 240px;
+    object-fit: cover;
+    border: 1px solid var(--admin-border);
+    background: #f5f5f5;
+  }
+
+  .admin-field-hint {
+    display: block;
+    margin-top: 6px;
+    color: #777777;
+    font-size: 11px;
+    font-weight: 400;
+  }
   
   .admin-settings-grid > .admin-panel > label:first-of-type {
     margin-top: 20px;

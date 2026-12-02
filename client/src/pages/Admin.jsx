@@ -668,14 +668,44 @@ const [selectedFormId, setSelectedFormId] = useState('')
 
 
   async function saveProject(event) {
-    event.preventDefault(); setSaving(true); setError('')
+    event.preventDefault()
+    setSaving(true)
+    setError('')
     try {
-      const saved = await api(projectEditor.id ? `/admin/projects/${projectEditor.id}` : '/admin/projects', {
-        method: projectEditor.id ? 'PUT' : 'POST', body: JSON.stringify(projectEditor)
-      })
-      setProjects(list => projectEditor.id ? list.map(x => x.id === saved.id ? saved : x) : [saved, ...list])
-      setProjectEditor(null); setNotice('Project saved successfully.')
-    } catch (e) { setError(e.message) } finally { setSaving(false) }
+      const payload = {
+        title: projectEditor.title,
+        slug: projectEditor.slug,
+        category: projectEditor.category,
+        location: projectEditor.location,
+        summary: projectEditor.summary,
+        description: projectEditor.description,
+        coverImage: projectEditor.coverImage,
+        gallery: Array.isArray(projectEditor.gallery) ? projectEditor.gallery : [],
+        websiteUrl: projectEditor.websiteUrl,
+        status: projectEditor.status || 'launching',
+        featured: Boolean(projectEditor.featured),
+        statusLabel: projectEditor.statusLabel,
+        sortOrder: Number(projectEditor.sortOrder || 0)
+      }
+      const saved = await api(
+        projectEditor.id ? `/admin/projects/${projectEditor.id}` : '/admin/projects',
+        {
+          method: projectEditor.id ? 'PUT' : 'POST',
+          body: JSON.stringify(payload)
+        }
+      )
+      setProjects((list) =>
+        projectEditor.id
+          ? list.map((item) => (item.id === saved.id ? saved : item))
+          : [saved, ...list]
+      )
+      setProjectEditor(null)
+      setNotice('Project saved. Refresh the website to see the update.')
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setSaving(false)
+    }
   }
   async function deleteProject(item) {
     if (!confirm(`Delete "${item.title}"?`)) return
@@ -1763,6 +1793,12 @@ async function saveForms(event) {
                         onChange={(e) => setProjectEditor((v) => ({ ...v, coverImage: e.target.value }))}
                       />
                     </label>
+                    {projectEditor.coverImage ? (
+                      <div className="admin-cover-preview">
+                        <span>Cover preview</span>
+                        <img src={projectEditor.coverImage} alt="" />
+                      </div>
+                    ) : null}
                     <label>
                       <span>Website</span>
                       <input
@@ -1774,6 +1810,7 @@ async function saveForms(event) {
                     <label>
                       <span>Upload cover image</span>
                       <input type="file" accept="image/*" onChange={(e) => uploadImage(e, 'projectCoverImage')} />
+                      <small className="admin-field-hint">Upload then click Save project to publish it on the website.</small>
                     </label>
                     <label>
                       <span>Upload more images</span>
@@ -1792,7 +1829,20 @@ async function saveForms(event) {
                       <span>Status</span>
                       <select
                         value={projectEditor.status || 'launching'}
-                        onChange={(e) => setProjectEditor((v) => ({ ...v, status: e.target.value }))}
+                        onChange={(e) => {
+                          const status = e.target.value
+                          const labels = {
+                            launching: 'Launching soon',
+                            ongoing: 'Ongoing',
+                            completed: 'Completed',
+                            draft: 'Draft'
+                          }
+                          setProjectEditor((v) => ({
+                            ...v,
+                            status,
+                            statusLabel: labels[status] || status
+                          }))
+                        }}
                       >
                         <option value="launching">Launching soon</option>
                         <option value="ongoing">Ongoing</option>

@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from 'react'
-import { PROJECTS } from './projectData.js'
 import PageHero from '../components/PageHero.jsx'
+import { mapPublicProjects } from '../lib/projects.js'
 import { Link, useRouter } from '../lib/router.jsx'
 import { ArrowIcon } from '../components/Icons.jsx'
 import useReveal from '../hooks/useReveal.js'
@@ -16,12 +16,17 @@ const FILTERS = [
 export default function Projects() {
   const { path } = useRouter()
   const [filter, setFilter] = useState('all')
-  const [cmsProjects, setCmsProjects] = useState(null)
-  useEffect(() => { fetch('/api/projects', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(rows => { if (Array.isArray(rows)) setCmsProjects(rows.map(p => ({...p, image:p.coverImage || p.image, alt:p.title, label:p.statusLabel || p.status || 'Project'}))) }).catch(() => {}) }, [])
+  const [cmsProjects, setCmsProjects] = useState([])
+  useEffect(() => {
+    fetch('/api/projects', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => setCmsProjects(mapPublicProjects(rows)))
+      .catch(() => setCmsProjects([]))
+  }, [])
 
   useReveal(path)
 
-  const visibleProjects = (cmsProjects || PROJECTS).filter(
+  const visibleProjects = cmsProjects.filter(
     (project) => filter === 'all' || project.status === filter
   )
 

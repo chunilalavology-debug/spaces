@@ -2,8 +2,8 @@
 import { useEffect, useState } from 'react'
 import ContactSection from '../components/ContactSection.jsx'
 import { ArrowIcon } from '../components/Icons.jsx'
+import { mapPublicProject } from '../lib/projects.js'
 import { useRouter } from '../lib/router.jsx'
-import { PROJECTS } from './projectData.js'
 
 function projectImages(project) {
   const gallery = Array.isArray(project.gallery) ? project.gallery : []
@@ -22,6 +22,7 @@ export default function ProjectDetail() {
   const slug = path.split('/')[2]
 
   const [cmsProjects, setCmsProjects] = useState(null)
+  const [projectsLoading, setProjectsLoading] = useState(true)
   const [siteSettings, setSiteSettings] = useState({})
 
   useEffect(() => {
@@ -38,6 +39,9 @@ export default function ProjectDetail() {
         if (isMounted) {
           setCmsProjects([])
         }
+      })
+      .finally(() => {
+        if (isMounted) setProjectsLoading(false)
       })
 
     fetch('/api/settings', { cache: 'no-store' })
@@ -56,20 +60,7 @@ export default function ProjectDetail() {
     ? cmsProjects.find((item) => item.slug === slug)
     : null
 
-  const project =
-    cmsProjects === null
-      ? PROJECTS.find((item) => item.slug === slug)
-      : cmsProject
-        ? {
-            ...cmsProject,
-            image: cmsProject.coverImage || cmsProject.image,
-            alt: cmsProject.title,
-            label:
-              cmsProject.statusLabel ||
-              cmsProject.status ||
-              'Project',
-          }
-        : PROJECTS.find((item) => item.slug === slug)
+  const project = mapPublicProject(cmsProject)
 
   useEffect(() => {
     if (!project) {
@@ -89,6 +80,18 @@ export default function ProjectDetail() {
 
     meta.content = project.summary || project.description || ''
   }, [project])
+
+  if (projectsLoading || cmsProjects === null) {
+    return (
+      <main className="project-detail">
+        <section className="section project-detail-main">
+          <div className="container">
+            <p className="body-copy">Loading project…</p>
+          </div>
+        </section>
+      </main>
+    )
+  }
 
   if (!project) {
     return (

@@ -13,7 +13,7 @@ import {
   syncHomeSection,
   useRouter
 } from '../lib/router.jsx'
-import { PROJECTS } from './projectData.js'
+import { mapPublicProjects } from '../lib/projects.js'
 
 const FILTERS = [
   { id: 'all', label: 'All projects' },
@@ -37,14 +37,7 @@ export default function Home() {
       .then((r) => (r.ok ? r.json() : []))
       .then((rows) => {
         if (Array.isArray(rows)) {
-          setCmsProjects(
-            rows.map((p) => ({
-              ...p,
-              image: p.coverImage || p.image,
-              alt: p.title,
-              label: p.statusLabel || p.status || 'Project'
-            }))
-          )
+          setCmsProjects(mapPublicProjects(rows))
         } else {
           setCmsProjects([])
         }
@@ -225,8 +218,7 @@ export default function Home() {
     }
   }, [])
 
-  const projectSource =
-    cmsProjects === null ? PROJECTS : cmsProjects.length ? cmsProjects : PROJECTS
+  const projectSource = Array.isArray(cmsProjects) ? cmsProjects : []
 
   const visibleProjects = projectSource.filter(
     (project) => filter === 'all' || project.status === filter
