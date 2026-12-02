@@ -2355,9 +2355,11 @@ async function saveForms(event) {
                 {profileMessage && (
                   <p className="admin-password-success">{profileMessage}</p>
                 )}
-                <button className="admin-primary" type="submit" disabled={saving}>
-                  {saving ? 'Saving…' : 'Save profile'}
-                </button>
+                <div className="admin-form-actions">
+                  <button className="admin-primary" type="submit" disabled={saving}>
+                    {saving ? 'Saving…' : 'Save profile'}
+                  </button>
+                </div>
               </form>
 
               <div className="admin-panel" style={{ marginTop: 20 }}>
