@@ -10,7 +10,9 @@
     background: #ffffff;
     color: #222222;
   }
-  
+   .project-gallery--single img {
+  object-fit: contain;
+}
   .single-blog-inner {
     width: 100%;
     max-width: 1100px;
