@@ -1,4 +1,3 @@
-
 import {
   UserRound,
   Eye,
@@ -288,6 +287,13 @@ export default function Admin() {
   const [error, setError] = useState('')
   const [section, setSection] = useState('overview')
   const [loadWarnings, setLoadWarnings] = useState([])
+  const [projectsLoaded, setProjectsLoaded] = useState(false)
+  const [visitorPeriod, setVisitorPeriod] = useState('week')
+  const [visitorStartDate, setVisitorStartDate] = useState('')
+  const [visitorEndDate, setVisitorEndDate] = useState('')
+  const [visitorAnalytics, setVisitorAnalytics] = useState(null)
+  const [visitorAnalyticsLoading, setVisitorAnalyticsLoading] = useState(false)
+  const [visitorAnalyticsError, setVisitorAnalyticsError] = useState('')
 
   const [enquiries, setEnquiries] = useState([])
   const [openEnquiryId, setOpenEnquiryId] = useState('')
@@ -335,7 +341,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
     const labels = [
       'settings',
       'enquiries',
-      'projects',
       'menus',
       'forms',
       'session',
@@ -347,7 +352,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
     const results = await Promise.allSettled([
       api('/admin/settings'),
       api('/admin/enquiries'),
-      api('/admin/projects'),
       api('/menus'),
       api('/forms'),
       api('/admin/session'),
@@ -366,28 +370,12 @@ const [selectedFormId, setSelectedFormId] = useState('')
 
     const settingsData = pick(0, {})
     const enquiryData = pick(1, [])
-    let projectData = pick(2, [])
-    if (!Array.isArray(projectData)) {
-      projectData = Array.isArray(projectData?.projects)
-        ? projectData.projects
-        : []
-    }
-    if (!projectData.length) {
-      try {
-        const published = await api('/projects')
-        if (Array.isArray(published) && published.length) {
-          projectData = published
-        }
-      } catch {
-        // Public catalogue unavailable; keep the empty admin list.
-      }
-    }
-    const menuData = pick(3, { header: [], footer: [] })
-    const formData = pick(4, [])
-    const profileData = pick(5, {})
-    const mediaData = pick(6, [])
-    const smtpData = pick(7, defaultSmtp)
-    const templatesData = pick(8, [])
+    const menuData = pick(2, { header: [], footer: [] })
+    const formData = pick(3, [])
+    const profileData = pick(4, {})
+    const mediaData = pick(5, [])
+    const smtpData = pick(6, defaultSmtp)
+    const templatesData = pick(7, [])
 
     const safeEnquiries = Array.isArray(enquiryData)
       ? enquiryData
@@ -407,7 +395,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
       safeEnquiries.map((item) => item.id).filter(Boolean)
     )
     setSettings({ ...defaults, ...safeSettings })
-    setProjects(Array.isArray(projectData) ? projectData : [])
     setMenus({
       header: Array.isArray(menuData?.header) ? menuData.header : [],
       footer: Array.isArray(menuData?.footer) ? menuData.footer : []
@@ -442,6 +429,22 @@ const [selectedFormId, setSelectedFormId] = useState('')
     setLoadWarnings(warnings)
   }
 
+  async function loadProjects(force = false) {
+    if (projectsLoaded && !force) return
+    try {
+      const data = await api('/admin/projects')
+      const rows = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.projects)
+          ? data.projects
+          : []
+      setProjects(rows)
+      setProjectsLoaded(true)
+    } catch (e) {
+      setError(e.message || 'Projects could not be loaded.')
+    }
+  }
+
   // Check admin session
   useEffect(() => {
     api('/admin/session')
@@ -456,6 +459,52 @@ const [selectedFormId, setSelectedFormId] = useState('')
       })
       .finally(() => setChecking(false))
   }, [])
+
+  useEffect(() => {
+    if (authenticated && section === 'projects') {
+      loadProjects()
+    }
+  }, [authenticated, section])
+
+  useEffect(() => {
+    if (!authenticated || section !== 'overview') return undefined
+
+    let cancelled = false
+    const controller = new AbortController()
+
+    async function loadVisitorAnalytics() {
+      setVisitorAnalyticsLoading(true)
+      setVisitorAnalyticsError('')
+
+      const params = new URLSearchParams({ period: visitorPeriod })
+      if (visitorPeriod === 'custom') {
+        if (visitorStartDate) params.set('startDate', visitorStartDate)
+        if (visitorEndDate) params.set('endDate', visitorEndDate)
+      }
+
+      try {
+        const result = await api(`/admin/analytics/visitors?${params.toString()}`, {
+          signal: controller.signal
+        })
+        if (!cancelled) setVisitorAnalytics(result || null)
+      } catch (e) {
+        if (!cancelled && e.name !== 'AbortError') {
+          setVisitorAnalytics(null)
+          setVisitorAnalyticsError(
+            e.message || 'Visitor analytics are not available yet.'
+          )
+        }
+      } finally {
+        if (!cancelled) setVisitorAnalyticsLoading(false)
+      }
+    }
+
+    loadVisitorAnalytics()
+    return () => {
+      cancelled = true
+      controller.abort()
+    }
+  }, [authenticated, section, visitorPeriod, visitorStartDate, visitorEndDate])
 
   async function refreshEnquiries() {
     if (enquiryPollRef.current) return
@@ -536,7 +585,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
       applySessionPayload(data)
       setAuthenticated(true)
       setAuthScreen('login')
-      await loadData()
+      loadData().catch((e) => setError(e.message))
     } catch (e) {
       setError(e.message)
     }
@@ -694,6 +743,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
           body: JSON.stringify(payload)
         }
       )
+      setProjectsLoaded(true)
       setProjects((list) =>
         projectEditor.id
           ? list.map((item) => (item.id === saved.id ? saved : item))
@@ -709,7 +759,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
   }
   async function deleteProject(item) {
     if (!confirm(`Delete "${item.title}"?`)) return
-    try { await api(`/admin/projects/${item.id}`, { method: 'DELETE' }); setProjects(x => x.filter(p => p.id !== item.id)); setNotice('Project deleted.') }
+    try { await api(`/admin/projects/${item.id}`, { method: 'DELETE' }); setProjectsLoaded(true); setProjects(x => x.filter(p => p.id !== item.id)); setNotice('Project deleted.') }
     catch (e) { setError(e.message) }
   }
 async function saveMenus(event) {
@@ -1400,140 +1450,117 @@ async function saveForms(event) {
             <>
               <div className="admin-page-intro">
                 <div>
-                  <p className="admin-eyebrow">
-                    YOUR WEBSITE AT A GLANCE
-                  </p>
-
+                  <p className="admin-eyebrow">YOUR WEBSITE AT A GLANCE</p>
                   <h1>
                     Good to see you
                     {profile.name || profile.username
                       ? `, ${profile.name || profile.username}`
-                      : ''}
-                    .
+                      : ''}.
                   </h1>
-
                   <p className="admin-muted">
-                    Here’s what’s happening with your website today.
+                    Monitor website traffic and visitor activity.
                   </p>
                 </div>
-
-                <button
-                  className="admin-primary compact"
-                  onClick={() => {
-                    setSection('projects')
-                    setProjectEditor({ title:'', slug:'', category:'Residential', location:'', summary:'', description:'', coverImage:'', gallery:[], websiteUrl:'', status:'launching', featured:false })
-                  }}
-                >
-                  ＋ Add project
-                </button>
               </div>
 
-              <div className="admin-stats">
-                <article>
-                  <span>Total projects</span>
-                  <strong>
-                    {projectList.length.toString().padStart(2, '0')}
-                  </strong>
-                  <small>All portfolio items</small>
-                </article>
-
-                <article>
-                  <span>Live</span>
-                  <strong>
-                    {liveProjects.length.toString().padStart(2, '0')}
-                  </strong>
-                  <small>Visible on website</small>
-                </article>
-
-                <article>
-                  <span>Drafts</span>
-                  <strong>
-                    {draftProjects.length.toString().padStart(2, '0')}
-                  </strong>
-                  <small>Not yet published</small>
-                </article>
-
-                <article>
-                  <span>Enquiries</span>
-                  <strong>
-                    {safeEnquiryList.length.toString().padStart(2, '0')}
-                  </strong>
-                  <small>
-                    {unreadEnquiryCount
-                      ? `${unreadEnquiryCount} unread`
-                      : 'Website submissions'}
-                  </small>
-                </article>
-              </div>
-
-              <section className="admin-panel">
-                <div className="admin-panel-heading">
+              <section className="admin-panel" style={{ marginBottom: 22 }}>
+                <div className="admin-panel-heading" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
                   <div>
-                    <p className="admin-eyebrow">PORTFOLIO</p>
-                    <h2>Recent projects</h2>
+                    <p className="admin-eyebrow">WEBSITE ANALYTICS</p>
+                    <h2>Visitors overview</h2>
+                    <p className="admin-muted">Track visits over time and compare selected date ranges.</p>
                   </div>
-
-                  <button
-                    className="admin-text-button"
-                    onClick={() => setSection('projects')}
-                  >
-                    View all projects →
-                  </button>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {[
+                      ['day', 'Daily'],
+                      ['week', 'Weekly'],
+                      ['month', 'Monthly'],
+                      ['year', 'Yearly'],
+                      ['custom', 'Custom']
+                    ].map(([value, label]) => (
+                      <button
+                        key={value}
+                        type="button"
+                        className={visitorPeriod === value ? 'admin-primary compact' : 'admin-secondary'}
+                        onClick={() => setVisitorPeriod(value)}
+                        aria-pressed={visitorPeriod === value}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="admin-table-wrap">
-                  <table className="admin-table">
-                    <thead>
-                      <tr>
-                        <th>PROJECT</th>
-                        <th>CATEGORY</th>
-                        <th>STATUS</th>
-                        <th>ACTIONS</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {projectList.slice(0, 5).map((item) => (
-                        <tr key={item.id}>
-                          <td>
-                            <strong>{item.title}</strong>
-                            <small>{item.location}</small>
-                          </td>
-                          <td>{item.category}</td>
-                          <td>{item.status}</td>
-                          <td>
-                            <RowActions
-                              onEdit={() => {
-                                setSection('projects')
-                                setProjectEditor({
-                                  ...item,
-                                  gallery: Array.isArray(item.gallery) ? item.gallery : []
-                                })
-                              }}
-                              onDelete={() => deleteProject(item)}
-                            />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {!projectList.length && (
-                    <p className="admin-empty">No projects added yet. Add your first project.</p>
-                  )}
-                </div>
+                {visitorPeriod === 'custom' && (
+                  <div className="admin-form-grid" style={{ margin: '18px 0' }}>
+                    <label>
+                      Start date
+                      <input
+                        type="date"
+                        value={visitorStartDate}
+                        onChange={(e) => setVisitorStartDate(e.target.value)}
+                      />
+                    </label>
+                    <label>
+                      End date
+                      <input
+                        type="date"
+                        value={visitorEndDate}
+                        min={visitorStartDate || undefined}
+                        onChange={(e) => setVisitorEndDate(e.target.value)}
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {visitorAnalyticsLoading ? (
+                  <div className="admin-empty">Loading visitor analytics…</div>
+                ) : visitorAnalyticsError ? (
+                  <div className="admin-alert admin-alert-soft">
+                    {visitorAnalyticsError}
+                    <p style={{ margin: '8px 0 0' }}>
+                      The analytics API must be enabled in server.js and visitor records must exist before this chart can display data.
+                    </p>
+                  </div>
+                ) : visitorAnalytics ? (
+                  <>
+                    <div className="admin-stats" style={{ marginTop: 20 }}>
+                      <article>
+                        <span>Total visitors</span>
+                        <strong>{Number(visitorAnalytics.totalVisitors || 0).toLocaleString('en-IN')}</strong>
+                        <small>Selected period</small>
+                      </article>
+                      <article>
+                        <span>Page views</span>
+                        <strong>{Number(visitorAnalytics.pageViews || 0).toLocaleString('en-IN')}</strong>
+                        <small>Total page visits</small>
+                      </article>
+                      <article>
+                        <span>Today</span>
+                        <strong>{Number(visitorAnalytics.todayVisitors || 0).toLocaleString('en-IN')}</strong>
+                        <small>Visitors today</small>
+                      </article>
+                      <article>
+                        <span>Average per day</span>
+                        <strong>{Number(visitorAnalytics.averagePerDay || 0).toLocaleString('en-IN')}</strong>
+                        <small>Selected period</small>
+                      </article>
+                    </div>
+                    <VisitorAnalyticsChart data={visitorAnalytics.series || []} />
+                  </>
+                ) : (
+                  <div className="admin-empty">
+                    Visitor analytics will appear here once the tracking API is connected.
+                  </div>
+                )}
               </section>
 
               <div className="admin-quick-grid">
-                <button
-                  onClick={() => {
-                    setSection('projects')
-                    setProjectEditor({ title:'', slug:'', category:'Residential', location:'', summary:'', description:'', coverImage:'', gallery:[], websiteUrl:'', status:'launching', featured:false })
-                  }}
-                >
-                  <span>＋</span>
-                  <strong>Add a new project</strong>
-                  <small>Update the projects shown on the website</small>
+                <button onClick={() => setSection('enquiries')}>
+                  <span>✉</span>
+                  <strong>View enquiries</strong>
+                  <small>{unreadEnquiryCount} unread · {safeEnquiryList.length} total submissions</small>
                 </button>
-
                 <button onClick={() => setSection('settings')}>
                   <span>⚙</span>
                   <strong>Configure website</strong>
@@ -2604,6 +2631,85 @@ async function saveForms(event) {
 
         </div>
       </main>
+    </div>
+  )
+}
+
+function VisitorAnalyticsChart({ data }) {
+  const points = Array.isArray(data)
+    ? data.map((item) => ({
+        label: item.label || item.date || '',
+        value: Math.max(0, Number(item.visitors ?? item.count ?? 0))
+      }))
+    : []
+  const width = 900
+  const height = 260
+  const padX = 42
+  const padY = 24
+  const maxValue = Math.max(1, ...points.map((point) => point.value))
+  const chartWidth = width - padX * 2
+  const chartHeight = height - padY * 2
+  const coordinates = points.map((point, index) => ({
+    ...point,
+    x: points.length <= 1
+      ? width / 2
+      : padX + (index / (points.length - 1)) * chartWidth,
+    y: height - padY - (point.value / maxValue) * chartHeight
+  }))
+  const line = coordinates.map((point, index) =>
+    `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`
+  ).join(' ')
+  const area = coordinates.length
+    ? `${line} L ${coordinates[coordinates.length - 1].x} ${height - padY} L ${coordinates[0].x} ${height - padY} Z`
+    : ''
+
+  if (!points.length) {
+    return <div className="admin-empty">No visitor activity found for this period.</div>
+  }
+
+  const labelIndexes = [...new Set([
+    0,
+    Math.floor((points.length - 1) / 2),
+    points.length - 1
+  ])]
+
+  return (
+    <div style={{ width: '100%', marginTop: 24 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 10 }}>
+        <strong style={{ fontSize: 14 }}>Visitor activity</strong>
+        <span className="admin-muted" style={{ fontSize: 12 }}>Visitors</span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height + 28}`}
+        role="img"
+        aria-label="Visitor activity chart"
+        style={{ width: '100%', height: 'auto', overflow: 'visible' }}
+      >
+        {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+          const y = padY + fraction * chartHeight
+          return (
+            <g key={fraction}>
+              <line x1={padX} x2={width - padX} y1={y} y2={y} stroke="currentColor" opacity="0.10" strokeDasharray="4 5" />
+              <text x={padX - 10} y={y + 4} textAnchor="end" fill="currentColor" opacity="0.55" fontSize="11">
+                {Math.round(maxValue * (1 - fraction))}
+              </text>
+            </g>
+          )
+        })}
+        {area && <path d={area} fill="#6D8F83" opacity="0.16" />}
+        {line && <path d={line} fill="none" stroke="#6D8F83" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />}
+        {coordinates.map((point, index) => (
+          <circle key={`${point.label}-${index}`} cx={point.x} cy={point.y} r="3.5" fill="#6D8F83" />
+        ))}
+        {labelIndexes.map((index) => {
+          const point = coordinates[index]
+          return point ? (
+            <text key={`${point.label}-label`} x={point.x} y={height + 16} textAnchor={index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'} fill="currentColor" opacity="0.65" fontSize="11">
+              {point.label}
+            </text>
+          ) : null
+        })}
+      </svg>
     </div>
   )
 }
