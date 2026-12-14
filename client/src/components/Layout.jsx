@@ -13,7 +13,7 @@ const FOOTER_DEFAULTS = {
   address:
     '#613, 2nd Floor, 15th Main, 15th Cross Road, 4th Sector,\nHSR Layout, Bangalore, Karnataka, India - 560125',
   phone: '+91 76 76 40 78 15',
-  email: 'contact@46spaces.com',
+  email: 'hello@46spaces.com',
   instagram: '46space'
 }
 

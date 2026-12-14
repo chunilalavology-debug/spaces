@@ -279,9 +279,7 @@ export default function Home() {
     <>
       <main className="home-page">
         <section className="hero" id="home" data-section="home">
-          <p className="eyebrow hero-kicker hero-intro">
-            Independent thinking. Grounded in land.
-          </p>
+
 
           <h1 className="hero-title" aria-label="46Spaces">
             <img
@@ -296,9 +294,7 @@ export default function Home() {
           </p>
 
           <div className="hero-bottom">
-            <span className="hero-location">
-              Thoughtful spaces, built around possibility
-            </span>
+       
 
             <Link className="scroll-cue" to="/#about">
               <span>Scroll to explore</span>
@@ -319,10 +315,7 @@ export default function Home() {
             </h2>
             <div className="thin-rule" />
             <p className="body-copy">
-              46Spaces exists to recognise potential in land and to bring the right
-              people together to move it forward. This is the home version of our
-              story — see the full page for founding notes, team bios and milestones
-              when they are ready.
+            We create places that are thoughtfully designed and built to be lived in. Light, air, open green and a sense of calm - every layout begins with how life will unfold within it, and every detail is refined until it feels just right. That is the standard we hold every project to.
             </p>
           </div>
 
@@ -505,9 +498,7 @@ export default function Home() {
                 </h3>
 
                 <p className="form-intro">
-                  Share a few details about your property and what you would
-                  like to achieve. Our team will review the opportunity and
-                  get in touch.
+                Share a few details about your property and what you'd like to achieve. Every enquiry is reviewed by our team and treated in confidence.
                 </p>
 
                 <EnquiryForm
@@ -695,12 +686,11 @@ export default function Home() {
 
                 <div>
                   <h3 className="approach-title">
-                    Understand the place
+                  Grounded in the land
                   </h3>
 
                   <p className="body-copy">
-                    We start with context: the land, the people involved, and
-                    what the opportunity could become.
+                  Clear title and approvals come first. Then we let the site's light, levels and landscape shape a design that belongs exactly where it stands.
                   </p>
                 </div>
               </article>
@@ -710,12 +700,11 @@ export default function Home() {
 
                 <div>
                   <h3 className="approach-title">
-                    Make the right connections
+                  Designed for living
                   </h3>
 
                   <p className="body-copy">
-                    We bring together aligned owners, buyers, consultants
-                    and partners to build shared momentum.
+                  Layouts that flow, open green spaces and amenities that matter — every plan is crafted around comfort, community and everyday ease.
                   </p>
                 </div>
               </article>
@@ -725,12 +714,11 @@ export default function Home() {
 
                 <div>
                   <h3 className="approach-title">
-                    Move forward with clarity
+                  Built to last
                   </h3>
 
                   <p className="body-copy">
-                    We keep communication focused and the next steps clear,
-                    from first conversation to follow-through.
+                  Quality materials, careful craftsmanship and transparent progress — delivered with the same care from the first conversation to handover.
                   </p>
                 </div>
               </article>

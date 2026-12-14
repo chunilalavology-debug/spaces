@@ -128,7 +128,7 @@ export default function AboutStage({ embedded = false }) {
         <p className="eyebrow about-visual-kicker">About</p>
         <Heading className="section-heading about-visual-title">Land, seen as a living space.</Heading>
         <p className="body-copy about-visual-lede">
-          A dummy 3D model of a considered home — the kind of place we look for in land. Move your pointer to tilt the model. Replace this render with a real project visual later.
+        Every great address begins as land. We shape it with intent.
         </p>
       </div>
 

@@ -10,8 +10,8 @@ export default function ContactSection({
   topicValue = ''
 }) {
   const email = siteSettings.contactEmail || 'hello@46spaces.com'
-  const phone = siteSettings.contactPhone || '+91 00000 00000'
-  const address = siteSettings.address || 'Address to be added'
+  const phone = siteSettings.contactPhone || '+91 76 76 40 78 15'
+  const address = siteSettings.address || '#613, 2nd Floor, 15th Main, 15th Cross Road, 4th Sector, HSR Layout, Bengaluru, Karnataka 560125'
 
   return (
     <section

@@ -16,17 +16,19 @@ export const ABOUT_VALUES = [
   }
 ]
 
+
 export const ABOUT_NOTES = [
   {
     title: 'Who we are',
-    copy: '46Spaces is an independent studio working at the meeting point of land, ideas and possibility. Dummy copy for now — replace with the real company story.'
+    copy: '46Spaces is a Bengaluru-based developer creating thoughtfully planned communities. Inspired by nature and shaped by design, our projects bring together open green spaces, considered layouts and lasting quality - places that feel as good to live in as they look, today and for years to come.'
   },
   {
     title: 'Where we work',
-    copy: 'Our current focus is North India, with selected opportunities reviewed on their own merit. Locations and market notes will be added here.'
+    copy: "Rooted in Karnataka and Andhra Pradesh, we build in the region's most promising growth corridors - locations chosen for their connectivity, their natural setting and the life they make possible."
   },
   {
     title: 'How we think',
-    copy: 'We look past boundaries and square footage. A place has a past, a present and a future that can be shaped with the right partners.'
+    copy: 'A home is more than square footage. We design for the way people truly live - with space to breathe, room to grow and a place to belong.'
   }
-]
+];
+

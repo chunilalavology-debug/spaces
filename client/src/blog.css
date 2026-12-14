@@ -10,7 +10,11 @@
     background: #ffffff;
     color: #222222;
   }
+<<<<<<< HEAD
    .project-gallery--single img {
+=======
+  .project-gallery--single img {
+>>>>>>> 1511e0a (Update project files)
   object-fit: contain;
 }
   .single-blog-inner {
