@@ -4,24 +4,22 @@
 ======================================== */
 
 .single-blog {
-    width: 100%;
-    min-height: 80vh;
-    padding: 150px 24px 100px;
-    background: #ffffff;
-    color: #222222;
-  }
-<<<<<<< HEAD
-   .project-gallery--single img {
-=======
-  .project-gallery--single img {
->>>>>>> 1511e0a (Update project files)
+  width: 100%;
+  min-height: 80vh;
+  padding: 150px 24px 100px;
+  background: #ffffff;
+  color: #222222;
+}
+
+.project-gallery--single img {
   object-fit: contain;
 }
-  .single-blog-inner {
-    width: 100%;
-    max-width: 1100px;
-    margin: 0 auto;
-  }
+
+.single-blog-inner {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
   
   /* Back to Journal */
   
