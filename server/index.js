@@ -80,14 +80,39 @@ app.use(
 
 app.use(express.json({ limit: '15mb' }))
 
+// Run database compatibility checks once during this server process.
+// Concurrent first requests share the same initialization promise.
+let apiInitialized = false
+let apiInitializationPromise = null
+
+async function initializeApiOnce() {
+  if (apiInitialized) return
+
+  if (!apiInitializationPromise) {
+    apiInitializationPromise = ensureSchemaCompat()
+      .then(() => {
+        apiInitialized = true
+      })
+      .catch((error) => {
+        apiInitializationPromise = null
+        throw error
+      })
+  }
+
+  await apiInitializationPromise
+}
+
 app.use('/api', async (req, res, next) => {
   if (!req.path.startsWith('/media/')) {
     res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
     res.setHeader('Pragma', 'no-cache')
     res.setHeader('Expires', '0')
   }
+
+  if (apiInitialized) return next()
+
   try {
-    await ensureSchemaCompat()
+    await initializeApiOnce()
     next()
   } catch (error) {
     next(error)
@@ -794,9 +819,29 @@ app.put('/api/admin/settings', requireAdmin, requireCsrf, async (req, res, next)
   }
 })
 
+// Short-lived cache for the public projects list to avoid repeated DB reads.
+const PUBLIC_PROJECTS_CACHE_TTL = 5000
+let publicProjectsCache = {
+  expiresAt: 0,
+  value: null
+}
+
+function invalidatePublicProjectsCache() {
+  publicProjectsCache = { expiresAt: 0, value: null }
+}
+
 app.get('/api/projects', async (_req, res, next) => {
   try {
-    res.json(await listProjects({ publishedOnly: true }))
+    if (publicProjectsCache.value && Date.now() < publicProjectsCache.expiresAt) {
+      return res.json(publicProjectsCache.value)
+    }
+
+    const projects = await listProjects({ publishedOnly: true })
+    publicProjectsCache = {
+      expiresAt: Date.now() + PUBLIC_PROJECTS_CACHE_TTL,
+      value: projects
+    }
+    res.json(projects)
   } catch (error) {
     next(error)
   }
@@ -872,6 +917,7 @@ app.post('/api/admin/projects', requireAdmin, requireCsrf, async (req, res, next
     const created = await prisma.project.create({
       data: { id: crypto.randomUUID(), ...project }
     })
+    invalidatePublicProjectsCache()
     res.status(201).json(created)
   } catch (error) {
     handleDatabaseError(error, res, next)
@@ -884,7 +930,12 @@ app.put('/api/admin/projects/:id', requireAdmin, requireCsrf, async (req, res, n
     if (!existing) return res.status(404).json({ message: 'Project not found.' })
     const project = normalizeProject(req.body, existing)
     if (project.error) return res.status(400).json({ message: project.error })
-    res.json(await prisma.project.update({ where: { id: req.params.id }, data: project }))
+    const updated = await prisma.project.update({
+      where: { id: req.params.id },
+      data: project
+    })
+    invalidatePublicProjectsCache()
+    res.json(updated)
   } catch (error) {
     handleDatabaseError(error, res, next)
   }
@@ -895,6 +946,7 @@ app.delete('/api/admin/projects/:id', requireAdmin, requireCsrf, async (req, res
     const existing = await prisma.project.findUnique({ where: { id: req.params.id } })
     if (!existing) return res.status(404).json({ message: 'Project not found.' })
     await prisma.project.delete({ where: { id: req.params.id } })
+    invalidatePublicProjectsCache()
     res.json({ ok: true })
   } catch (error) {
     next(error)

@@ -9,6 +9,11 @@
       --ease: cubic-bezier(.22, 1, .36, 1);
     }
 
+    .approach-title {
+      font-size: 18px; /* ya jo size aapko pasand ho */
+      font-weight: bold; /* headings ko bold karne ke liye */
+    }
+
     *, *::before, *::after { box-sizing: border-box; }
     html, body { width: 100%; max-width: 100%; }
     body { overflow-wrap: break-word; }
