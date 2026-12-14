@@ -3,6 +3,7 @@ import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
 import path from 'path'
+import fs from 'fs'
 import crypto from 'crypto'
 import { fileURLToPath } from 'url'
 import prisma, { ensureSchemaCompat, listProjects } from './lib/prisma.js'
@@ -744,6 +745,94 @@ app.delete('/api/admin/blogs/:id', requireAdmin, requireCsrf, async (req, res, n
     res.json({ ok: true })
   } catch (error) {
     next(error)
+  }
+})
+
+// -----------------------------------------------------------------------------
+// Website analytics: lightweight first-party visitor tracking (PostgreSQL).
+// The table is created automatically so no Prisma migration is required.
+// -----------------------------------------------------------------------------
+let analyticsTablePromise = null
+
+async function ensureAnalyticsTable() {
+  if (!analyticsTablePromise) {
+    analyticsTablePromise = prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "site_visitors" (
+        "id" TEXT PRIMARY KEY,
+        "path" TEXT NOT NULL,
+        "referrer" TEXT,
+        "user_agent" TEXT,
+        "ip_hash" TEXT,
+        "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+      )
+    `).catch((error) => {
+      analyticsTablePromise = null
+      throw error
+    })
+  }
+  return analyticsTablePromise
+}
+
+function analyticsPath(value) {
+  const pathValue = String(value || '/').split('?')[0].slice(0, 500)
+  return pathValue.startsWith('/') ? pathValue : `/${pathValue}`
+}
+
+async function recordVisitor(req) {
+  await ensureAnalyticsTable()
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || '')
+    .split(',')[0].trim()
+  const ipHash = ip
+    ? crypto.createHash('sha256').update(`${ip}:${SESSION_SECRET || '46spaces'}`).digest('hex')
+    : null
+
+  await prisma.$executeRawUnsafe(
+    `INSERT INTO "site_visitors" ("id", "path", "referrer", "user_agent", "ip_hash", "created_at") VALUES ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP)`,
+    crypto.randomUUID(),
+    analyticsPath(req.body?.path || req.path),
+    String(req.get('referer') || req.body?.referrer || '').slice(0, 2000) || null,
+    String(req.get('user-agent') || '').slice(0, 1000) || null,
+    ipHash
+  )
+}
+
+app.post('/api/analytics/track', async (req, res) => {
+  try {
+    await recordVisitor(req)
+    res.status(202).json({ ok: true })
+  } catch (error) {
+    console.error('Analytics visitor tracking failed:', error.message)
+    res.status(503).json({ ok: false, message: 'Analytics storage is unavailable.' })
+  }
+})
+
+app.get('/api/admin/analytics', requireAdmin, async (req, res) => {
+  try {
+    await ensureAnalyticsTable()
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 30))
+    const rows = await prisma.$queryRawUnsafe(
+      `SELECT TO_CHAR(DATE_TRUNC('day', "created_at"), 'YYYY-MM-DD') AS "date", COUNT(*)::int AS "visitors", COUNT(DISTINCT "ip_hash")::int AS "uniqueVisitors" FROM "site_visitors" WHERE "created_at" >= NOW() - ($1 * INTERVAL '1 day') GROUP BY DATE_TRUNC('day', "created_at") ORDER BY DATE_TRUNC('day', "created_at") ASC`,
+      days
+    )
+    const totals = await prisma.$queryRawUnsafe(
+      `SELECT COUNT(*)::int AS "totalVisitors", COUNT(DISTINCT "ip_hash")::int AS "uniqueVisitors" FROM "site_visitors" WHERE "created_at" >= NOW() - ($1 * INTERVAL '1 day')`,
+      days
+    )
+    res.setHeader('Cache-Control', 'private, no-store')
+    res.json({
+      days,
+      totalVisitors: Number(totals?.[0]?.totalVisitors || 0),
+      uniqueVisitors: Number(totals?.[0]?.uniqueVisitors || 0),
+      visitors: rows.map((row) => ({
+        date: row.date,
+        visitors: Number(row.visitors || 0),
+        uniqueVisitors: Number(row.uniqueVisitors || 0)
+      })),
+      dataAvailable: Number(totals?.[0]?.totalVisitors || 0) > 0
+    })
+  } catch (error) {
+    console.error('GET /api/admin/analytics failed:', error)
+    res.status(503).json({ message: 'Analytics could not be loaded. Check the database connection and PostgreSQL support.' })
   }
 })
 
@@ -1519,25 +1608,60 @@ app.post('/api/enquiries', async (req, res, next) => {
   }
 })
 
-app.use('/uploads', express.static(UPLOAD_DIR))
-app.use(
-  express.static(CLIENT_DIST, {
-    setHeaders(res, filePath) {
-      if (filePath.endsWith('index.html')) {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
-      } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
-        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
-      }
-    }
-  })
-)
-
-app.get(/.*/, (_req, res, next) => {
-  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
-  res.sendFile(path.join(CLIENT_DIST, 'index.html'), (error) => {
-    if (error) next(error)
-  })
+// Automatically count browser page visits when the API and SPA share a host.
+// The explicit /api/analytics/track endpoint also supports separately hosted SPAs.
+app.use((req, _res, next) => {
+  const isPageView = req.method === 'GET' &&
+    !req.path.startsWith('/api/') &&
+    !req.path.startsWith('/uploads/') &&
+    !req.path.startsWith('/assets/') &&
+    !req.path.includes('.')
+  if (isPageView) {
+    recordVisitor(req).catch((error) => {
+      console.error('Automatic visitor tracking failed:', error.message)
+    })
+  }
+  next()
 })
+
+app.use('/uploads', express.static(UPLOAD_DIR))
+
+// Serve the SPA only when the frontend build exists on this server.
+// On split deployments (API and frontend hosted separately), API routes remain
+// available and a missing client/dist directory no longer causes ENOENT.
+const hasClientBuild = fs.existsSync(path.join(CLIENT_DIST, 'index.html'))
+
+if (hasClientBuild) {
+  app.use(
+    express.static(CLIENT_DIST, {
+      setHeaders(res, filePath) {
+        if (filePath.endsWith('index.html')) {
+          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+        } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+        }
+      }
+    })
+  )
+
+  app.get(/.*/, (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+    res.sendFile(path.join(CLIENT_DIST, 'index.html'), (error) => {
+      if (error) next(error)
+    })
+  })
+} else {
+  console.warn(`Frontend build not found at ${CLIENT_DIST}; serving API only.`)
+  app.get('/', (_req, res) => {
+    res.status(200).type('text').send('46Spaces API is running. The frontend build is not present on this server.')
+  })
+  app.get(/.*/, (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next()
+    res.status(404).json({
+      message: 'Frontend build is not installed on this API server. Deploy the client build or configure the frontend hosting URL.'
+    })
+  })
+}
 
 app.use((error, _req, res, _next) => {
   console.error(error)
