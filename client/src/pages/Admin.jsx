@@ -287,7 +287,10 @@ export default function Admin() {
   const [error, setError] = useState('')
   const [section, setSection] = useState('overview')
   const [loadWarnings, setLoadWarnings] = useState([])
-  const [projectsLoaded, setProjectsLoaded] = useState(false)
+  const [projectsLoaded, setProjectsLoaded] = useState(() => {
+    try { return Boolean(sessionStorage.getItem('46spaces_admin_projects')) }
+    catch { return false }
+  })
   const [visitorPeriod, setVisitorPeriod] = useState('week')
   const [visitorStartDate, setVisitorStartDate] = useState('')
   const [visitorEndDate, setVisitorEndDate] = useState('')
@@ -308,7 +311,12 @@ export default function Admin() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [passwordMessage, setPasswordMessage] = useState('')
-  const [projects, setProjects] = useState([])
+  const [projects, setProjects] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('46spaces_admin_projects')
+      return cached ? JSON.parse(cached) : []
+    } catch { return [] }
+  })
   const [projectEditor, setProjectEditor] = useState(null)
 const [menus, setMenus] = useState({ header: [], footer: [] })
 const [forms, setForms] = useState([])
@@ -424,7 +432,7 @@ const [selectedFormId, setSelectedFormId] = useState('')
   }
 
   async function loadProjects(force = false) {
-    if (projectsLoaded && !force) return
+    // Cached projects stay visible while this request refreshes them in background.
     try {
       const data = await api('/admin/projects')
       const rows = Array.isArray(data)
@@ -434,8 +442,9 @@ const [selectedFormId, setSelectedFormId] = useState('')
           : []
       setProjects(rows)
       setProjectsLoaded(true)
+      try { sessionStorage.setItem('46spaces_admin_projects', JSON.stringify(rows)) } catch { /* Storage is optional. */ }
     } catch (e) {
-      setError(e.message || 'Projects could not be loaded.')
+      if (!projectsLoaded) setError(e.message || 'Projects could not be loaded.')
     }
   }
 
@@ -487,17 +496,28 @@ const [selectedFormId, setSelectedFormId] = useState('')
       setVisitorAnalyticsLoading(true)
       setVisitorAnalyticsError('')
 
-      const params = new URLSearchParams({ period: visitorPeriod })
-      if (visitorPeriod === 'custom') {
-        if (visitorStartDate) params.set('startDate', visitorStartDate)
-        if (visitorEndDate) params.set('endDate', visitorEndDate)
+      const periodDays = { day: 1, week: 7, month: 30, year: 90 }
+      let days = periodDays[visitorPeriod] || 30
+      if (visitorPeriod === 'custom' && visitorStartDate && visitorEndDate) {
+        const start = new Date(`${visitorStartDate}T00:00:00`)
+        const end = new Date(`${visitorEndDate}T00:00:00`)
+        days = Math.max(1, Math.min(90, Math.floor((end - start) / 86400000) + 1))
       }
 
       try {
-        const result = await api(`/admin/analytics/visitors?${params.toString()}`, {
+        const result = await api(`/admin/analytics?days=${days}`, {
           signal: controller.signal
         })
-        if (!cancelled) setVisitorAnalytics(result || null)
+        const series = Array.isArray(result?.visitors) ? result.visitors : []
+        const today = new Date().toISOString().slice(0, 10)
+        const totalVisitors = Number(result?.totalVisitors || 0)
+        if (!cancelled) setVisitorAnalytics({
+          totalVisitors,
+          pageViews: totalVisitors,
+          todayVisitors: Number(series.find((item) => item.date === today)?.visitors || 0),
+          averagePerDay: Math.round(totalVisitors / days),
+          series
+        })
       } catch (e) {
         if (!cancelled && e.name !== 'AbortError') {
           setVisitorAnalytics(null)
@@ -755,11 +775,11 @@ const [selectedFormId, setSelectedFormId] = useState('')
         }
       )
       setProjectsLoaded(true)
-      setProjects((list) =>
-        projectEditor.id
-          ? list.map((item) => (item.id === saved.id ? saved : item))
-          : [saved, ...list]
-      )
+      const nextProjects = projectEditor.id
+        ? projects.map((item) => (item.id === saved.id ? saved : item))
+        : [saved, ...projects]
+      setProjects(nextProjects)
+      try { sessionStorage.setItem('46spaces_admin_projects', JSON.stringify(nextProjects)) } catch { /* Storage is optional. */ }
       setProjectEditor(null)
       setNotice('Project saved. Refresh the website to see the update.')
     } catch (e) {
@@ -770,7 +790,14 @@ const [selectedFormId, setSelectedFormId] = useState('')
   }
   async function deleteProject(item) {
     if (!confirm(`Delete "${item.title}"?`)) return
-    try { await api(`/admin/projects/${item.id}`, { method: 'DELETE' }); setProjectsLoaded(true); setProjects(x => x.filter(p => p.id !== item.id)); setNotice('Project deleted.') }
+    try {
+      await api(`/admin/projects/${item.id}`, { method: 'DELETE' })
+      setProjectsLoaded(true)
+      const nextProjects = projects.filter((project) => project.id !== item.id)
+      setProjects(nextProjects)
+      try { sessionStorage.setItem('46spaces_admin_projects', JSON.stringify(nextProjects)) } catch { /* Storage is optional. */ }
+      setNotice('Project deleted.')
+    }
     catch (e) { setError(e.message) }
   }
 async function saveMenus(event) {
@@ -1530,7 +1557,7 @@ async function saveForms(event) {
                   <div className="admin-alert admin-alert-soft">
                     {visitorAnalyticsError}
                     <p style={{ margin: '8px 0 0' }}>
-                      The analytics API must be enabled in server.js and visitor records must exist before this chart can display data.
+                      Visitor activity will appear after the website starts recording page visits.
                     </p>
                   </div>
                 ) : visitorAnalytics ? (

@@ -826,16 +826,17 @@ app.get('/api/admin/analytics', requireAdmin, async (req, res) => {
       days
     )
     res.setHeader('Cache-Control', 'private, no-store')
+    const totalVisitors = Number(totals?.[0]?.totalVisitors || 0)
     res.json({
       days,
-      totalVisitors: Number(totals?.[0]?.totalVisitors || 0),
+      totalVisitors,
       uniqueVisitors: Number(totals?.[0]?.uniqueVisitors || 0),
       visitors: rows.map((row) => ({
         date: row.date,
         visitors: Number(row.visitors || 0),
         uniqueVisitors: Number(row.uniqueVisitors || 0)
       })),
-      dataAvailable: Number(totals?.[0]?.totalVisitors || 0) > 0
+      dataAvailable: totalVisitors > 0
     })
   } catch (error) {
     console.error('GET /api/admin/analytics failed:', error)
@@ -917,6 +918,8 @@ app.put('/api/admin/settings', requireAdmin, requireCsrf, async (req, res, next)
 
 // Short-lived cache for the public projects list to avoid repeated DB reads.
 const PUBLIC_PROJECTS_CACHE_TTL = 60 * 1000
+const ADMIN_PROJECTS_CACHE_TTL = 60 * 1000
+let adminProjectsCache = { expiresAt: 0, value: null }
 let publicProjectsCache = {
   expiresAt: 0,
   value: null
@@ -924,6 +927,7 @@ let publicProjectsCache = {
 
 function invalidatePublicProjectsCache() {
   publicProjectsCache = { expiresAt: 0, value: null }
+  adminProjectsCache = { expiresAt: 0, value: null }
 }
 
 app.get('/api/projects', async (_req, res, next) => {
@@ -945,7 +949,15 @@ app.get('/api/projects', async (_req, res, next) => {
 
 app.get('/api/admin/projects', requireAdmin, async (_req, res, next) => {
   try {
-    res.json(await listProjects())
+    if (adminProjectsCache.value && Date.now() < adminProjectsCache.expiresAt) {
+      return res.json(adminProjectsCache.value)
+    }
+    const projects = await listProjects()
+    adminProjectsCache = {
+      expiresAt: Date.now() + ADMIN_PROJECTS_CACHE_TTL,
+      value: projects
+    }
+    res.json(projects)
   } catch (error) {
     console.error('GET /api/admin/projects failed:', error)
     next(error)

@@ -15,8 +15,18 @@ const FILTERS = [
 export default function Projects() {
   const { path } = useRouter()
   const [filter, setFilter] = useState('all')
-  const [cmsProjects, setCmsProjects] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [cmsProjects, setCmsProjects] = useState(() => {
+    try {
+      const cached = sessionStorage.getItem('46spaces_public_projects')
+      return cached ? mapPublicProjects(JSON.parse(cached)) : []
+    } catch {
+      return []
+    }
+  })
+  const [loading, setLoading] = useState(() => {
+    try { return !sessionStorage.getItem('46spaces_public_projects') }
+    catch { return true }
+  })
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
@@ -38,10 +48,11 @@ export default function Projects() {
         }
 
         const rows = await response.json()
-        setCmsProjects(mapPublicProjects(Array.isArray(rows) ? rows : []))
+        const safeRows = Array.isArray(rows) ? rows : []
+        setCmsProjects(mapPublicProjects(safeRows))
+        try { sessionStorage.setItem('46spaces_public_projects', JSON.stringify(safeRows)) } catch { /* Storage is optional. */ }
       } catch (error) {
         if (error.name !== 'AbortError') {
-          setCmsProjects([])
           setLoadError(error.message || 'Projects could not be loaded.')
         }
       } finally {
