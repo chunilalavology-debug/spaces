@@ -17,23 +17,33 @@ export default function Projects() {
   const [filter, setFilter] = useState('all')
   const [cmsProjects, setCmsProjects] = useState(() => {
     try {
-      const cached = sessionStorage.getItem('46spaces_public_projects')
+      const cached = localStorage.getItem('46spaces_public_projects')
+        || sessionStorage.getItem('46spaces_public_projects')
       return cached ? mapPublicProjects(JSON.parse(cached)) : []
     } catch {
       return []
     }
   })
-  const [loading, setLoading] = useState(() => {
-    try { return !sessionStorage.getItem('46spaces_public_projects') }
-    catch { return true }
+  const [hasCachedProjects] = useState(() => {
+    try {
+      return Boolean(
+        localStorage.getItem('46spaces_public_projects')
+        || sessionStorage.getItem('46spaces_public_projects')
+      )
+    } catch {
+      return false
+    }
   })
+  const [loading, setLoading] = useState(() => !hasCachedProjects)
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
 
     async function loadProjects() {
-      setLoading(true)
+      // Keep cached projects visible. Only show the loading state on a
+      // genuinely empty first visit; refresh silently in the background.
+      if (!hasCachedProjects) setLoading(true)
       setLoadError('')
 
       try {
@@ -50,9 +60,13 @@ export default function Projects() {
         const rows = await response.json()
         const safeRows = Array.isArray(rows) ? rows : []
         setCmsProjects(mapPublicProjects(safeRows))
-        try { sessionStorage.setItem('46spaces_public_projects', JSON.stringify(safeRows)) } catch { /* Storage is optional. */ }
+        try {
+          const serialized = JSON.stringify(safeRows)
+          localStorage.setItem('46spaces_public_projects', serialized)
+          sessionStorage.setItem('46spaces_public_projects', serialized)
+        } catch { /* Storage is optional. */ }
       } catch (error) {
-        if (error.name !== 'AbortError') {
+        if (error.name !== 'AbortError' && !hasCachedProjects) {
           setLoadError(error.message || 'Projects could not be loaded.')
         }
       } finally {

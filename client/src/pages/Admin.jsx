@@ -311,6 +311,7 @@ export default function Admin() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [passwordMessage, setPasswordMessage] = useState('')
+  const projectsRequestRef = useRef(null)
   const [projects, setProjects] = useState(() => {
     try {
       const cached = sessionStorage.getItem('46spaces_admin_projects')
@@ -432,20 +433,30 @@ const [selectedFormId, setSelectedFormId] = useState('')
   }
 
   async function loadProjects(force = false) {
-    // Cached projects stay visible while this request refreshes them in background.
-    try {
-      const data = await api('/admin/projects')
-      const rows = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.projects)
-          ? data.projects
-          : []
-      setProjects(rows)
-      setProjectsLoaded(true)
-      try { sessionStorage.setItem('46spaces_admin_projects', JSON.stringify(rows)) } catch { /* Storage is optional. */ }
-    } catch (e) {
-      if (!projectsLoaded) setError(e.message || 'Projects could not be loaded.')
-    }
+    // Use the session cache immediately, then refresh once in the background.
+    if (projectsLoaded && !force) return projectsRequestRef.current
+    if (projectsRequestRef.current) return projectsRequestRef.current
+
+    const request = (async () => {
+      try {
+        const data = await api('/admin/projects')
+        const rows = Array.isArray(data)
+          ? data
+          : Array.isArray(data?.projects)
+            ? data.projects
+            : []
+        setProjects(rows)
+        setProjectsLoaded(true)
+        try { sessionStorage.setItem('46spaces_admin_projects', JSON.stringify(rows)) } catch { /* Storage is optional. */ }
+      } catch (e) {
+        if (!projectsLoaded) setError(e.message || 'Projects could not be loaded.')
+      } finally {
+        projectsRequestRef.current = null
+      }
+    })()
+
+    projectsRequestRef.current = request
+    return request
   }
 
   // Verify the session first, then show the dashboard immediately.
@@ -460,6 +471,10 @@ const [selectedFormId, setSelectedFormId] = useState('')
         applySessionPayload(data)
         setAuthenticated(true)
         setChecking(false)
+
+        // Prefetch projects as soon as the admin session is verified, not
+        // only after the user clicks the Projects navigation item.
+        loadProjects(true)
 
         loadData().catch((e) => {
           if (!cancelled) setError(e.message || 'Dashboard data could not be loaded.')
