@@ -104,7 +104,14 @@ async function initializeApiOnce() {
 }
 
 app.use('/api', async (req, res, next) => {
-  if (!req.path.startsWith('/media/')) {
+  // Public project data can be cached by the browser/CDN. Keep every other
+  // API response private and uncached because it may contain admin data.
+  const isPublicProjectsRequest =
+    req.method === 'GET' && req.path === '/projects'
+
+  if (isPublicProjectsRequest) {
+    res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
+  } else if (!req.path.startsWith('/media/')) {
     res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate')
     res.setHeader('Pragma', 'no-cache')
     res.setHeader('Expires', '0')
@@ -909,7 +916,7 @@ app.put('/api/admin/settings', requireAdmin, requireCsrf, async (req, res, next)
 })
 
 // Short-lived cache for the public projects list to avoid repeated DB reads.
-const PUBLIC_PROJECTS_CACHE_TTL = 5000
+const PUBLIC_PROJECTS_CACHE_TTL = 60 * 1000
 let publicProjectsCache = {
   expiresAt: 0,
   value: null

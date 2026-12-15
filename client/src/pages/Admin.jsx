@@ -336,14 +336,14 @@ const [selectedFormId, setSelectedFormId] = useState('')
     setLoginId(data?.username || nextProfile.username || '')
   }
 
-  // Load dashboard data safely
+  // Load dashboard data in the background after session verification.
+  // The session payload is already available, so do not request it twice.
   async function loadData() {
     const labels = [
       'settings',
       'enquiries',
       'menus',
       'forms',
-      'session',
       'media',
       'smtp',
       'email-templates'
@@ -354,7 +354,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
       api('/admin/enquiries'),
       api('/menus'),
       api('/forms'),
-      api('/admin/session'),
       api('/admin/media'),
       api('/admin/smtp'),
       api('/admin/email-templates')
@@ -372,10 +371,9 @@ const [selectedFormId, setSelectedFormId] = useState('')
     const enquiryData = pick(1, [])
     const menuData = pick(2, { header: [], footer: [] })
     const formData = pick(3, [])
-    const profileData = pick(4, {})
-    const mediaData = pick(5, [])
-    const smtpData = pick(6, defaultSmtp)
-    const templatesData = pick(7, [])
+    const mediaData = pick(4, [])
+    const smtpData = pick(5, defaultSmtp)
+    const templatesData = pick(6, [])
 
     const safeEnquiries = Array.isArray(enquiryData)
       ? enquiryData
@@ -409,10 +407,6 @@ const [selectedFormId, setSelectedFormId] = useState('')
     setForms(loadedForms)
     setSelectedFormId((current) => current || loadedForms[0]?.id || '')
 
-    if (profileData?.ok || profileData?.profile) {
-      applySessionPayload(profileData)
-    }
-
     let nextMedia = Array.isArray(mediaData) ? mediaData : []
     if (!Array.isArray(nextMedia)) nextMedia = []
     setMedia(nextMedia)
@@ -445,19 +439,36 @@ const [selectedFormId, setSelectedFormId] = useState('')
     }
   }
 
-  // Check admin session
+  // Verify the session first, then show the dashboard immediately.
+  // Secondary dashboard requests continue in the background.
   useEffect(() => {
+    let cancelled = false
+
     api('/admin/session')
       .then((data) => {
+        if (cancelled) return
+
         applySessionPayload(data)
         setAuthenticated(true)
-        return loadData()
+        setChecking(false)
+
+        loadData().catch((e) => {
+          if (!cancelled) setError(e.message || 'Dashboard data could not be loaded.')
+        })
       })
       .catch(async () => {
+        if (cancelled) return
+
         storeSessionToken('')
         if (!resolveCsrfToken()) await refreshCsrf().catch(() => {})
       })
-      .finally(() => setChecking(false))
+      .finally(() => {
+        if (!cancelled) setChecking(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   useEffect(() => {

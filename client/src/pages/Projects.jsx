@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import PageHero from '../components/PageHero.jsx'
 import { mapPublicProjects } from '../lib/projects.js'
@@ -17,11 +16,42 @@ export default function Projects() {
   const { path } = useRouter()
   const [filter, setFilter] = useState('all')
   const [cmsProjects, setCmsProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
   useEffect(() => {
-    fetch('/api/projects', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => setCmsProjects(mapPublicProjects(rows)))
-      .catch(() => setCmsProjects([]))
+    const controller = new AbortController()
+
+    async function loadProjects() {
+      setLoading(true)
+      setLoadError('')
+
+      try {
+        // The API sends public cache headers, so the browser can reuse
+        // the response instead of forcing a fresh request on every visit.
+        const response = await fetch('/api/projects', {
+          signal: controller.signal
+        })
+
+        if (!response.ok) {
+          throw new Error('Projects could not be loaded. Please try again later.')
+        }
+
+        const rows = await response.json()
+        setCmsProjects(mapPublicProjects(Array.isArray(rows) ? rows : []))
+      } catch (error) {
+        if (error.name !== 'AbortError') {
+          setCmsProjects([])
+          setLoadError(error.message || 'Projects could not be loaded.')
+        }
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    }
+
+    loadProjects()
+
+    return () => controller.abort()
   }, [])
 
   useReveal(path)
@@ -66,41 +96,54 @@ export default function Projects() {
             </div>
           </div>
 
-          <div className="projects-grid">
-            {visibleProjects.map((project) => (
-              <Link
-                className="project-card reveal"
-                to={`/projects/${project.slug}`}
-                key={project.slug}
-              >
-                <div className="media project-image">
-                  <img
-                    src={project.image}
-                    alt={project.alt}
-                    loading="lazy"
-                  />
-                </div>
-
-                <div className="project-meta">
-                  <div>
-                    <h3 className="project-title">{project.title}</h3>
-                    <p className="project-location">{project.location}</p>
+          {loading ? (
+            <p className="projects-loading" role="status" aria-live="polite">
+              Loading projects...
+            </p>
+          ) : loadError ? (
+            <p className="projects-error" role="alert">
+              {loadError}
+            </p>
+          ) : visibleProjects.length ? (
+            <div className="projects-grid">
+              {visibleProjects.map((project) => (
+                <Link
+                  className="project-card reveal"
+                  to={`/projects/${project.slug}`}
+                  key={project.slug}
+                >
+                  <div className="media project-image">
+                    <img
+                      src={project.image}
+                      alt={project.alt}
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </div>
 
-                  <span className="project-status">
-                    {project.label}
-                  </span>
+                  <div className="project-meta">
+                    <div>
+                      <h3 className="project-title">{project.title}</h3>
+                      <p className="project-location">{project.location}</p>
+                    </div>
 
-                  <span className="project-arrow" aria-hidden="true">
-                    <ArrowIcon />
-                  </span>
-                  {project.summary ? (
-                    <p className="project-card-summary">{project.summary}</p>
-                  ) : null}
-                </div>
-              </Link>
-            ))}
-          </div>
+                    <span className="project-status">{project.label}</span>
+
+                    <span className="project-arrow" aria-hidden="true">
+                      <ArrowIcon />
+                    </span>
+                    {project.summary ? (
+                      <p className="project-card-summary">{project.summary}</p>
+                    ) : null}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="projects-empty" role="status">
+              No projects found in this category.
+            </p>
+          )}
 
           <div className="mt-10 reveal">
             <Link className="button" to="/contact">
